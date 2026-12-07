@@ -1,6 +1,6 @@
 // Top bar (name, state, freshness, route name) and the error banner.
 import { $, show } from '../dom.js';
-import { fmtAgo } from '../format.js';
+import { fmtAgo, fmtClock } from '../format.js';
 import { describeState } from '../model/states.js';
 
 const STALE_MS = 90000;
@@ -26,7 +26,7 @@ export function createHeader() {
       const el = $('updated');
       if (!lastFixAt) { el.textContent = 'No data yet'; return; }
       const age = Date.now() - lastFixAt;
-      el.textContent = 'Last fix ' + fmtAgo(age);
+      el.textContent = describeState(state).over ? 'Finished ' + fmtClock(lastFixAt) : 'Last fix ' + fmtAgo(age);
       el.classList.toggle('stale', state === 'in_progress' && age > STALE_MS);
     },
 

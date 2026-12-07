@@ -116,7 +116,8 @@ function startViewer(token) {
 
   function tick() {
     header.updateAge(ride.records.at(-1)?.time, state);
-    if (config?.expiresAt && Date.now() > config.expiresAt && state !== 'expired') {
+    // A finished ride stays "Ended"; only one that never finished becomes "Expired".
+    if (config?.expiresAt && Date.now() > config.expiresAt && !describeState(state).over) {
       state = 'expired';
       render();
     }
@@ -133,7 +134,10 @@ function startViewer(token) {
   refresh().then(() => {
     if (config) connect();
     setInterval(tick, 1000);
-    setInterval(() => { if (Date.now() - lastFeedAt > POLL_MS) refresh().catch(() => {}); }, POLL_MS);
+    // Once Wahoo says the page is no longer live there is nothing new to fetch.
+    setInterval(() => {
+      if (config?.live !== false && Date.now() - lastFeedAt > POLL_MS) refresh().catch(() => {});
+    }, POLL_MS);
   }, (e) => header.banner(`Could not load this LiveTrack link (${e.message}).`));
 }
 

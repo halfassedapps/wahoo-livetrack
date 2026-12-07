@@ -15,15 +15,27 @@ export function parseToken(input) {
 
 const pageUrl = (token) => `${WAHOO}/users/live/${encodeURIComponent(token)}`;
 const decodeChunks = (chunks) => chunks.flatMap((c) => decodeChunk(c, inflate));
+
+// A FIT file that may or may not be compressed.
+function decodeFile(bytes) {
+  const plain = decodeFit(bytes);
+  if (plain.length) return plain;
+  try { return decodeFit(inflate(bytes)); } catch { return []; }
+}
+const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const titleCase = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 function parseConfig(d) {
+  // Wahoo's own rule: once the page stops being live, the ride is over
+  // whatever the state attribute says.
+  const live = d.live !== 'false';
   return {
+    live,
     channel: d.channel,
     feedUrl: d.mbUrl,
     routeId: d.routeId || null,
     reverse: d.reverse === 'true',
-    state: d.workoutState,
+    state: live ? d.workoutState : 'completed',
     expiresAt: d.expiresAt ? new Date(d.expiresAt.replace(' UTC', 'Z').replace(' ', 'T')) : null,
     lat: parseFloat(d.lat),
     lon: parseFloat(d.lon),
@@ -38,14 +50,17 @@ export async function fetchLiveTrack(token) {
   const html = await res.text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const riderName = titleCase((doc.title || '').split('|').pop().trim());
-  const el = doc.querySelector('[data-channel]');
-  if (!el || !el.dataset.channel) return { riderName, config: null, messages: [] };
+  const el = doc.querySelector('[data-channel], .livetrack[data-live]');
+  if (!el) return { riderName, config: null, messages: [] };
 
   const embedded = html.match(/window\.livetrack_fit\s*=\s*(\[[\s\S]*?\]);/);
   const raw = html.match(/window\.livetrack_raw_fit\s*=\s*"([^"]*)"/);
-  const chunks = embedded ? JSON.parse(embedded[1]) : [];
-  if (raw && raw[1]) chunks.push(raw[1]);
-  return { riderName, config: parseConfig(el.dataset), messages: decodeChunks(chunks) };
+  const messages = decodeChunks(embedded ? JSON.parse(embedded[1]) : []);
+  // Finished rides can arrive as one whole FIT file instead of (or beside) chunks.
+  if (raw && raw[1]) messages.push(...decodeFile(fromBase64(raw[1])));
+  // No feed and no data means there is nothing left to show.
+  if (!el.dataset.channel && !messages.length) return { riderName, config: null, messages };
+  return { riderName, config: parseConfig(el.dataset), messages };
 }
 
 // -> { name, ascent (m, may be NaN), messages }
@@ -54,14 +69,12 @@ export async function fetchRoute(token, id) {
   const url = meta && meta.file && meta.file.url;
   if (!url) throw new Error('no route file');
   const bytes = new Uint8Array(await fetch(url).then((r) => r.arrayBuffer()));
-  let messages;
-  try { messages = decodeFit(bytes); } catch { messages = decodeFit(inflate(bytes)); }
-  return { name: (meta.name || '').trim(), ascent: parseFloat(meta.ascent), messages };
+  return { name: (meta.name || '').trim(), ascent: parseFloat(meta.ascent), messages: decodeFile(bytes) };
 }
 
 // Subscribe to the push feed. Returns a function that disconnects.
-export function connectFeed({ feedUrl, channel }, { onData, onNewWorkout, onRoute }) {
-  if (!feedUrl || !window.Faye) return () => {};
+export function connectFeed({ live, feedUrl, channel }, { onData, onNewWorkout, onRoute }) {
+  if (!live || !feedUrl || !channel || !window.Faye) return () => {};
   const client = new window.Faye.Client(feedUrl);
   const base = '/livetrack/' + channel;
   client.subscribe(base, (msg) => onData({

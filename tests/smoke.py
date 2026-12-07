@@ -60,9 +60,10 @@ def route_file():
 
 
 def mock_wahoo(mode):
+    state = 'paused' if mode == 'paused' else 'in_progress'
     page = ('<html><head><title>Wahoo | TEST RIDER</title></head><body><div data-channel="abc" '
             'data-mb-url="https://mb.test.invalid/faye" data-route-id="7" '
-            f'data-reverse="{str(mode == "reverse").lower()}" data-workout-state="in_progress" data-lat="39.1" '
+            f'data-reverse="{str(mode == "reverse").lower()}" data-workout-state="{state}" data-lat="39.1" '
             'data-lon="-84.5" data-metric-units="false"></div>'
             f'<script>window.livetrack_fit = {json.dumps([ride_chunk(mode)])};</script></body></html>')
     cors = {'access-control-allow-origin': '*'}
@@ -79,6 +80,35 @@ def mock_wahoo(mode):
     return handle
 
 
+def ended_page():
+    # A finished ride: not live, no chunks, one uncompressed FIT file.
+    raw = base64.b64encode(gzip.decompress(base64.b64decode(ride_chunk('normal')))).decode()
+    return ('<html><head><title>Wahoo | TEST RIDER</title></head><body><div class="livetrack" data-live="false" '
+            'data-channel="abc" data-mb-url="https://mb.test.invalid/faye" data-workout-state="in_progress" '
+            'data-expires-at="2000-01-01 00:00:00 UTC" data-lat="39.1" data-lon="-84.5"></div>'
+            f'<script>window.livetrack_fit = []; window.livetrack_raw_fit = "{raw}";</script></body></html>')
+
+
+def check_ended(browser, base):
+    pg = browser.new_page()
+    errors, feed = [], []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.on('request', lambda r: 'mb.test' in r.url and feed.append(r.url))
+    html = ended_page()
+    pg.route('https://www.wahooligan.com/**', lambda r: r.fulfill(
+        headers={'access-control-allow-origin': '*'}, content_type='text/html', body=html))
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#state-badge.ended')
+    pg.wait_for_timeout(1500)  # let the ticker run: it must not turn Ended into Expired
+    assert pg.inner_text('#state-badge') == 'Ended'
+    assert pg.inner_text('#updated').startswith('Finished ')
+    assert pg.inner_text('#s-dist').startswith('5.3'), pg.inner_text('#s-dist')
+    assert not feed, 'a finished ride must not open the live feed'
+    assert not errors, errors
+    pg.close()
+    print('ok ended')
+
+
 def check(browser, base, mode, device, size):
     pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
     errors = []
@@ -91,7 +121,7 @@ def check(browser, base, mode, device, size):
     text = lambda i: pg.inner_text('#' + i)
 
     assert text('rider-name') == 'Test Rider'
-    assert text('state-badge') == 'Live'
+    assert text('state-badge') == ('Paused' if mode == 'paused' else 'Live')
     assert text('route-name') == 'Test Rider is following a route: Test Loop'
     assert text('s-hr').endswith(' bpm') and text('s-pwr').endswith(' W')
     assert 'of 13.3 mi' in text('route-text')
@@ -155,7 +185,8 @@ def main():
     base = f'http://127.0.0.1:{server.server_address[1]}/'
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome')
-        for mode in ['normal', 'off', 'reverse']:
+        check_ended(browser, base)
+        for mode in ['normal', 'paused', 'off', 'reverse']:
             for device, size in [('desktop', (1280, 800)), ('phone', (390, 760))]:
                 check(browser, base, mode, device, size)
         landing = browser.new_page()
