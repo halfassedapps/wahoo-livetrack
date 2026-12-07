@@ -135,6 +135,44 @@ def check_route_kept_after_end(browser, base):
     print('ok route kept after end')
 
 
+# Stands in for the Faye client so the test can push feed messages itself.
+FAKE_FAYE = '''window.__feed = {};
+window.Faye = { Client: function () {
+  this.subscribe = (channel, fn) => { window.__feed[channel] = fn; };
+  this.disconnect = () => {};
+} };'''
+
+
+def check_feed(browser, base):
+    pg = browser.new_page()
+    errors, loads = [], []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.on('request', lambda r: r.url.endswith('/users/live/t_testtoken') and loads.append(1))
+    handler = mock_wahoo('normal')
+    pg.route('**/faye-browser-min.js', lambda r: r.fulfill(content_type='application/javascript', body=FAKE_FAYE))
+    pg.route('https://www.wahooligan.com/**', handler)
+    pg.route('https://cdn.wahooligan.com/**', handler)
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_function("!!window.__feed?.['/livetrack/abc']")
+    push = lambda channel, msg: pg.evaluate('([c, m]) => window.__feed[c](m)', [channel, msg])
+    badge = lambda: pg.inner_text('#state-badge')
+
+    push('/livetrack/abc', {'fit': [], 'workout_state': 'paused'})
+    assert badge() == 'Paused'
+    push('/livetrack/abc/routes', {'route_id': None})
+    pg.wait_for_selector('#route-row', state='hidden')  # rider turned the route off
+    push('/livetrack/abc', {'workout_state': 'completed'})
+    assert badge() == 'Ended'
+    pg.wait_for_selector('#route-row:not(.hidden)')  # a finished ride gets it back
+    before = len(loads)
+    push('/livetrack/abc/commands', {'command': 'start_new_workout'})
+    pg.wait_for_function("document.getElementById('state-badge').textContent === 'Live'")
+    assert len(loads) == before + 1, 'a new workout must reload the page data'
+    assert not errors, errors
+    pg.close()
+    print('ok live feed')
+
+
 def check(browser, base, mode, device, size):
     pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
     errors = []
@@ -213,6 +251,7 @@ def main():
         browser = p.chromium.launch(channel='chrome')
         check_ended(browser, base)
         check_route_kept_after_end(browser, base)
+        check_feed(browser, base)
         for mode in ['normal', 'paused', 'off', 'reverse']:
             for device, size in [('desktop', (1280, 800)), ('phone', (390, 760))]:
                 check(browser, base, mode, device, size)

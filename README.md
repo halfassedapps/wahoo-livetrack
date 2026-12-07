@@ -22,7 +22,8 @@ Unofficial; not affiliated with Wahoo Fitness.
 ## Layout
 | Path | Responsibility |
 |---|---|
-| `js/app.js` | Entry point; wires data, model and screen together |
+| `js/app.js` | Entry point; builds the screen and connects it to a session |
+| `js/session.js` | One link's lifecycle: load, live feed, polling, route choice, expiry. No DOM |
 | `js/data/` | `wahoo.js` (everything Wahoo-specific) and `fit.js` (decoder) |
 | `js/model/` | Ride figures, route geometry, workout states. No DOM |
 | `js/ui/` | One module per screen component |
