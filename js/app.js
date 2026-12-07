@@ -368,12 +368,14 @@ function openChart(key) {
   chartKey = key;
   chartHoverT = null;
   $('chart-panel').classList.remove('hidden');
+  $('viewer').classList.add('chart-open');
   renderChart(recs);
 }
 
 function closeChart() {
   chartKey = null;
   $('chart-panel').classList.add('hidden');
+  $('viewer').classList.remove('chart-open');
 }
 
 function renderChart(recs) {

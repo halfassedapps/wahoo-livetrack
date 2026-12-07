@@ -133,6 +133,7 @@ button { cursor: pointer; font: inherit; }
   .leaflet-top.leaflet-right { top: 40px; }
   .has-route .leaflet-top.leaflet-right { top: 64px; }
   .route-name { white-space: normal; }
+  .chart-open .stats { visibility: hidden; }
   .chart-panel { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .has-route .map-tools, .has-route .leaflet-top.leaflet-right { margin-top: 12px; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
