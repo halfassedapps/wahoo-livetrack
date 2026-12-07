@@ -72,7 +72,21 @@ button { cursor: pointer; font: inherit; }
   background: var(--panel); border-radius: var(--radius); border: 1px solid #2a2f3a;
   backdrop-filter: blur(6px);
 }
+.stats { max-height: calc(100% - 80px); overflow-y: auto; }
+.stats-head { display: flex; align-items: center; padding: 6px 8px 0; }
+.tabs { display: flex; flex: 1; gap: 4px; }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid #2a2f3a; color: var(--muted); padding: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .stats-toggle { display: none; }
+.cue-block { margin-top: 12px; }
+.cue-block label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cue-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 190px; overflow-y: auto; font-size: 13px; position: relative; }
+.cue-list li { display: flex; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #2a2f3a; }
+.cue-list li.passed { color: var(--muted); opacity: .6; }
+.cue-list li.next { background: #3a3f4b; border-radius: 6px; font-weight: 600; }
+.cue-icon { width: 18px; text-align: center; }
+.cue-text { flex: 1; }
+.cue-dist { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stats-body { padding: 12px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .stat label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -110,6 +124,7 @@ button { cursor: pointer; font: inherit; }
 .chart-host svg { display: block; touch-action: none; }
 .chart-host text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart-host text.tip { fill: var(--text); font-size: 12px; font-weight: 600; }
+.chart-host .backdrop { fill: var(--route); opacity: .25; }
 .chart-host .grid-line { stroke: #2a2f3a; }
 .chart-host .series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart-host .cross { stroke: var(--muted); stroke-dasharray: 3 3; }
@@ -129,12 +144,11 @@ button { cursor: pointer; font: inherit; }
 /* Mobile: stats become a bottom sheet */
 @media (max-width: 700px) {
   .stats { left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; }
-  .stats-toggle {
-    display: block; width: 100%; background: none; border: 0; color: var(--muted);
-    padding: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
-  }
+  .stats-toggle { display: block; background: none; border: 0; color: var(--muted); padding: 6px 10px; font-size: 16px; }
+  .stats.collapsed .stats-toggle { transform: rotate(180deg); }
+  .cue-list { max-height: 110px; }
   .stats.collapsed .stats-body { display: none; }
-  .stats-body { padding-top: 0; }
+  .stats-body { padding-top: 10px; }
   .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stat b { font-size: 17px; }
   .leaflet-control-attribution { font-size: 9px; }

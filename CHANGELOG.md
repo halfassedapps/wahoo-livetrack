@@ -1,8 +1,12 @@
 # Changelog
 
-## 0.2.0 - 2026-12-07
+## 0.3.0 - 2026-12-07
 - Show the planned route's name under the rider's name.
 - Tap Speed, Elevation, Heart rate, Power, Cadence or Temp for a graph of the ride so far.
+- New Info tab: estimated finish, route climb, stopped time, grade, ELEMNT battery, GPS accuracy, turn cues.
+- Heart rate and power graphs run along the planned route, over its elevation profile.
+- Route progress follows your position on the route (and says when you're off it) instead of the odometer.
+- "Moving time" is now "Ride time".
 - The Rider button is now a Zoom menu: rider, ride so far, 5 / 10 / 20 mile (or km) radius, whole route.
 
 ## 0.1.1 - 2026-12-07

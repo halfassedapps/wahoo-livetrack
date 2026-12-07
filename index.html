@@ -53,11 +53,18 @@
     </div>
 
     <aside id="stats" class="stats">
-      <button id="stats-toggle" class="stats-toggle" aria-expanded="true">Stats</button>
+      <div class="stats-head">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="stats" aria-selected="true">Stats</button>
+          <button role="tab" data-tab="info" aria-selected="false">Info</button>
+        </div>
+        <button id="stats-toggle" class="stats-toggle" aria-expanded="true" aria-label="Show or hide the panel">▾</button>
+      </div>
       <div class="stats-body">
+        <div id="tab-stats">
         <div class="grid">
           <div class="stat"><label>Distance</label><b id="s-dist">—</b></div>
-          <div class="stat"><label>Moving time</label><b id="s-time">—</b></div>
+          <div class="stat"><label>Ride time</label><b id="s-time">—</b></div>
           <div class="stat" data-metric="speed" role="button" tabindex="0"><label>Speed</label><b id="s-speed">—</b></div>
           <div class="stat"><label>Avg speed</label><b id="s-avg">—</b></div>
           <div class="stat" data-metric="alt" role="button" tabindex="0"><label>Elevation</label><b id="s-alt">—</b></div>
@@ -72,6 +79,22 @@
           <label>Planned route</label>
           <div class="bar"><div id="route-bar"></div></div>
           <span id="route-text">—</span>
+        </div>
+        </div>
+        <div id="tab-info" class="hidden">
+          <div class="grid">
+            <div class="stat route-only"><label>Est. finish</label><b id="i-eta">—</b></div>
+            <div class="stat route-only"><label>Route climb</label><b id="i-climb">—</b></div>
+            <div class="stat"><label>Stopped</label><b id="i-stopped">—</b></div>
+            <div class="stat"><label>Grade</label><b id="i-grade">—</b></div>
+            <div class="stat"><label>ELEMNT battery</label><b id="i-batt">—</b></div>
+            <div class="stat"><label>GPS accuracy</label><b id="i-gps">—</b></div>
+          </div>
+          <div id="cue-block" class="cue-block hidden">
+            <label>Turn cues</label>
+            <ol id="cue-list" class="cue-list"></ol>
+          </div>
+          <div id="cue-note" class="hint"></div>
         </div>
         <div class="foot">
           <select id="units">
@@ -91,6 +114,7 @@
       </div>
       <div id="chart-summary" class="chart-summary"></div>
       <div id="chart-host" class="chart-host"></div>
+      <div id="chart-note" class="hint"></div>
     </section>
 
     <div id="banner" class="banner hidden"></div>

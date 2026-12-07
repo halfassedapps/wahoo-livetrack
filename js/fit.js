@@ -90,7 +90,12 @@ function readData(view, pos, def) {
   const f = {};
   for (const fd of def.fields) {
     const bt = BASE[fd.type];
-    if (bt && fd.size === bt.size) {
+    if (fd.type === 0x07) { // string, null terminated
+      let raw = new Uint8Array(view.buffer, view.byteOffset + pos, fd.size);
+      const end = raw.indexOf(0);
+      if (end >= 0) raw = raw.subarray(0, end);
+      if (raw.length) f[fd.num] = new TextDecoder().decode(raw);
+    } else if (bt && fd.size === bt.size) {
       const v = bt.read(view, pos, def.le);
       if (v !== bt.invalid && !(Number.isNaN(v))) f[fd.num] = v;
     }
@@ -115,6 +120,9 @@ export function toRecord(f) {
     speed: div(f[73] ?? f[6], 1000),         // m/s
     power: f[7] ?? null,
     temp: f[13] ?? null,                     // C
+    grade: div(f[9], 100),                   // %
+    gpsAcc: f[31] ?? null,                   // m
+    battery: div(f[81], 2),                  // % (head unit, sent only now and then)
   };
 }
 
@@ -138,7 +146,7 @@ export function toSession(f) {
   };
 }
 
-export const MSG = { SESSION: 18, LAP: 19, RECORD: 20, EVENT: 21 };
+export const MSG = { SESSION: 18, LAP: 19, RECORD: 20, EVENT: 21, COURSE_POINT: 32 };
 
 // base64(gzip/zlib FIT) -> messages. Mirrors Wahoo's own fallback of skipping 4 bytes.
 export function decodeChunk(b64, inflate) {

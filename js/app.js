@@ -1,8 +1,9 @@
 import { inflate } from 'https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.esm.mjs';
 import { decodeChunk, decodeFit, toRecord, toSession, MSG } from './fit.js';
 import { drawChart } from './chart.js';
+import { cumulative, matchRoute, readCues } from './route.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const WAHOO = 'https://www.wahooligan.com';
 const POLL_MS = 30000;       // page re-fetch when the live feed is quiet
 const STALE_MS = 90000;      // "no data" warning threshold
@@ -228,12 +229,19 @@ async function loadRoute(id, reverse) {
     let msgs;
     try { msgs = decodeFit(buf); } catch { msgs = decodeFit(inflate(buf)); }
     let pts = msgs.filter((m) => m.num === MSG.RECORD).map((m) => toRecord(m.f)).filter((r) => r.lat != null);
+    const fileTotal = pts.length ? pts[pts.length - 1].dist : null;
     if (reverse) pts = pts.reverse();
-    const hasDist = pts.length && pts[pts.length - 1].dist != null;
+    const coords = pts.map((p) => [p.lat, p.lon]);
+    const cum = cumulative(coords);
+    const total = cum[cum.length - 1];
     S.route = {
       name: (meta.name || '').trim(),
-      coords: pts.map((p) => [p.lat, p.lon]),
-      total: hasDist ? Math.abs(pts[pts.length - 1].dist - pts[0].dist) : polylineLength(pts),
+      coords, cum, total,
+      alt: pts.map((p) => p.alt),
+      ascent: parseFloat(meta.ascent) || computeAscent(pts),
+      // Cues describe the forward direction, so they'd be wrong ridden in reverse.
+      cues: reverse ? [] : readCues(msgs.filter((m) => m.num === MSG.COURSE_POINT), fileTotal, total),
+      reversed: reverse,
     };
   } catch (e) {
     console.warn('Route load failed', e);
@@ -305,8 +313,10 @@ function render() {
     rider.getElement()?.firstChild?.classList.toggle('idle', S.state !== 'in_progress');
     if (S.follow) map.panTo(ll, { animate: true });
   }
+  S.match = S.route && S.route.coords.length > 1 ? matchRoute(S.route, recs) : null;
   renderRouteName();
   renderStats(recs);
+  renderInfo(recs);
   markGraphable(recs);
   renderChart(recs);
 }
@@ -339,12 +349,106 @@ function renderStats(recs) {
 
   if (S.route && S.route.total) {
     $('route-row').classList.remove('hidden');
-    const done = Math.min(dist || 0, S.route.total);
+    const done = S.match ? S.match.current : 0;
     $('route-bar').style.width = (100 * done / S.route.total).toFixed(1) + '%';
-    $('route-text').textContent = `${fmtDist(done)} of ${fmtDist(S.route.total)} · ${fmtDist(S.route.total - done)} to go`;
+    const off = S.match && !S.match.onRoute && S.records.size ? ' · off route' : '';
+    $('route-text').textContent = `${fmtDist(done)} of ${fmtDist(S.route.total)} · ${fmtDist(S.route.total - done)} to go${off}`;
   } else {
     $('route-row').classList.add('hidden');
   }
+}
+
+// ---------- info tab ----------
+// Seconds actually moving, judged by the odometer so it works with auto-pause off.
+function movingSeconds(recs) {
+  let s = 0;
+  for (let i = 1; i < recs.length; i++) {
+    const a = recs[i - 1], b = recs[i];
+    const dt = (b.time - a.time) / 1000;
+    if (dt > 0 && a.dist != null && b.dist != null && (b.dist - a.dist) / dt >= 0.5) s += dt;
+  }
+  return s;
+}
+
+function renderInfo(recs) {
+  const lastWith = (k) => { for (let i = recs.length - 1; i >= 0; i--) if (recs[i][k] != null) return recs[i][k]; return null; };
+  const s = S.session || {};
+  const first = recs[0], last = recs[recs.length - 1];
+  const elapsed = s.elapsed ?? (first ? (last.time - first.time) / 1000 : null);
+  const moving = movingSeconds(recs);
+
+  $('i-stopped').textContent = elapsed == null ? '—' : fmtDur(Math.max(0, elapsed - moving));
+  const grade = last ? last.grade : null;
+  $('i-grade').textContent = grade == null ? '—' : grade.toFixed(1) + '%';
+  const batt = lastWith('battery');
+  $('i-batt').textContent = batt == null ? '—' : Math.round(batt) + '%';
+  const acc = last ? last.gpsAcc : null;
+  $('i-gps').textContent = acc == null ? '—' : '±' + fmtElev(acc);
+
+  const route = S.route;
+  for (const tile of document.querySelectorAll('.route-only')) tile.classList.toggle('hidden', !route);
+  $('i-climb').textContent = route ? fmtElev(route.ascent) : '—';
+
+  // Finish estimate: distance left at the average moving speed so far.
+  let eta = '—';
+  const dist = s.dist || lastWith('dist');
+  const speed = dist > 800 && moving > 0 ? dist / (s.timer && s.timer < moving ? s.timer : moving) : 0;
+  const live = S.state === 'in_progress' || S.state === 'paused';
+  if (route && S.match && live && speed > 1) {
+    const left = route.total - S.match.current;
+    eta = new Date(Date.now() + (left / speed) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  $('i-eta').textContent = eta;
+  renderCues();
+}
+
+let cueKey = null;
+function renderCues() {
+  const route = S.route;
+  const cues = route ? route.cues : [];
+  $('cue-block').classList.toggle('hidden', !cues.length);
+  $('cue-note').textContent = !route ? 'No planned route on this ride.' : route.reversed ? "Turn cues aren't shown for a reversed route." : cues.length ? '' : 'This route has no turn cues.';
+  if (!cues.length) { cueKey = null; return; }
+
+  const here = S.match ? S.match.current : 0;
+  let next = cues.findIndex((c) => c.at > here + 20);
+  if (next < 0) next = cues.length;
+  const list = $('cue-list');
+  const key = `${S.routeKey}:${S.metric}:${next}`;
+  if (key !== cueKey) {
+    // Only rebuild (and re-scroll) when the next turn changes, so manual scrolling sticks.
+    cueKey = key;
+    list.textContent = '';
+    cues.forEach((c, i) => {
+      const li = document.createElement('li');
+      li.className = i < next ? 'passed' : i === next ? 'next' : '';
+      for (const [cls, text] of [['cue-icon', c.icon], ['cue-text', c.text], ['cue-dist', fmtDist(c.at)]]) {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        li.appendChild(span);
+      }
+      list.appendChild(li);
+    });
+    scrollToNextCue();
+  }
+  const item = list.children[next];
+  if (item) item.lastChild.textContent = 'in ' + fmtDist(Math.max(0, cues[next].at - here));
+}
+
+function scrollToNextCue() {
+  const list = $('cue-list');
+  const item = list.querySelector('.next');
+  if (item) list.scrollTop = item.offsetTop - list.offsetTop;
+}
+
+function showTab(name) {
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  $('tab-stats').classList.toggle('hidden', name !== 'stats');
+  $('tab-info').classList.toggle('hidden', name !== 'info');
+  $('stats').classList.remove('collapsed');
+  $('stats-toggle').setAttribute('aria-expanded', 'true');
+  if (name === 'info') scrollToNextCue(); // can't scroll while hidden
 }
 
 // Ascent fallback with a 3 m hysteresis to ignore barometer noise.
@@ -383,8 +487,8 @@ function setState(st) {
 const METRICS = {
   speed: { label: 'Speed', zero: true, conv: (v) => v * (S.metric ? 3.6 : 2.236936), unit: () => (S.metric ? 'km/h' : 'mph'), digits: 1 },
   alt: { label: 'Elevation', conv: (v) => v * (S.metric ? 1 : 3.28084), unit: () => (S.metric ? 'm' : 'ft'), digits: 0 },
-  hr: { label: 'Heart rate', unit: () => 'bpm', digits: 0 },
-  power: { label: 'Power', zero: true, unit: () => 'W', digits: 0 },
+  hr: { label: 'Heart rate', overRoute: true, unit: () => 'bpm', digits: 0 },
+  power: { label: 'Power', overRoute: true, zero: true, unit: () => 'W', digits: 0 },
   cad: { label: 'Cadence', zero: true, unit: () => 'rpm', digits: 0 },
   temp: { label: 'Temp', conv: (v) => (S.metric ? v : v * 9 / 5 + 32), unit: () => (S.metric ? '°C' : '°F'), digits: 0 },
 };
@@ -427,18 +531,33 @@ function renderChart(recs) {
     tabs.appendChild(b);
   }
   const def = METRICS[chartKey];
+  // Heart rate and power are plotted along the route, over its elevation profile.
+  const route = def.overRoute && S.match && S.route.alt.some((a) => a != null) ? S.route : null;
   const points = [];
-  let sum = 0, max = -Infinity;
-  for (const r of recs) {
-    if (r[chartKey] == null) continue;
+  let sum = 0, count = 0, max = -Infinity, reached = -1;
+  recs.forEach((r, i) => {
+    if (r[chartKey] == null) return;
     const v = def.conv ? def.conv(r[chartKey]) : r[chartKey];
-    points.push({ t: r.time, v });
     sum += v;
+    count++;
     if (v > max) max = v;
-  }
+    if (!route) { points.push({ t: r.time, v }); return; }
+    const d = S.match.along[i];
+    if (d != null && d > reached) { points.push({ t: d, v }); reached = d; }
+  });
   const format = (v) => `${v.toFixed(def.digits)} ${def.unit()}`;
-  $('chart-summary').textContent = points.length ? `Average ${format(sum / points.length)} · Max ${format(max)}` : 'No data yet.';
-  drawChart($('chart-host'), points, { zero: def.zero, format, hoverT: chartHoverT, onHover: (t) => { chartHoverT = t; } });
+  $('chart-summary').textContent = count ? `Average ${format(sum / count)} · Max ${format(max)}` : 'No data yet.';
+  $('chart-note').textContent = route ? 'Shaded: planned route elevation. Line: ' + def.label.toLowerCase() + ' where ridden.' : '';
+  drawChart($('chart-host'), points, {
+    zero: def.zero, format, hoverT: chartHoverT, onHover: (t) => { chartHoverT = t; },
+    ...(route && {
+      domain: [0, route.total],
+      gap: 500,
+      xLabel: fmtDist,
+      backdrop: route.cum.map((d, i) => ({ t: d, v: route.alt[i] })).filter((p) => p.v != null),
+      backdropLabel: (v) => 'elev ' + fmtElev(v),
+    }),
+  });
 }
 
 // ---------- UI ----------
@@ -460,6 +579,7 @@ function wireUi() {
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.zoom-wrap')) toggleZoomMenu(false); }, true);
   $('btn-fit').onclick = () => { setFollow(false); fitAll(); };
   $('units').onchange = (e) => { S.metric = e.target.value === 'metric'; localStorage.setItem('lt_units', e.target.value); render(); };
+  for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => showTab(b.dataset.tab);
   $('stats-toggle').onclick = () => {
     const c = $('stats').classList.toggle('collapsed');
     $('stats-toggle').setAttribute('aria-expanded', String(!c));
@@ -506,11 +626,6 @@ function fmtAgo(ms) {
 }
 function titleCase(s) {
   return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-}
-function polylineLength(pts) {
-  let d = 0;
-  for (let i = 1; i < pts.length; i++) d += L.latLng(pts[i - 1].lat, pts[i - 1].lon).distanceTo([pts[i].lat, pts[i].lon]);
-  return d;
 }
 
 // ---------- boot ----------
