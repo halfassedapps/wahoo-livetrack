@@ -222,7 +222,7 @@ def check(browser, base, mode, device, size):
     pg.click('#btn-zoom')
     assert pg.locator('#zoom-menu button:visible').count() == 6
     pg.click('#btn-zoom')
-    for kind in ['rider', 'ride', 'r5', 'r10', 'r20', 'route']:
+    for kind in ['rider', 'ride', 'r5', 'r10', 'r20', 'extent']:
         pg.click('#btn-zoom')
         pg.click(f'[data-zoom={kind}]')
     pg.click('#btn-follow')

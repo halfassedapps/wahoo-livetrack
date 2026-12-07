@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0 - 2026-12-07
+- Removed the "Fit all" button; it is now "Extent" in the Zoom menu (ride and route), replacing "Whole route".
+
 ## 0.3.0 - 2026-12-07
 - Show the planned route's name under the rider's name.
 - Tap Speed, Elevation, Heart rate, Power, Cadence or Temp for a graph of the ride so far.

@@ -73,7 +73,6 @@ export function createRideMap({ container, panel, onFollowChange }) {
       fit(b);
     },
     fitRide: () => fitLine(trackLine),
-    fitRoute: () => fitLine(routeLine),
     zoomToRider: () => { if (rider) map.setView(rider.getLatLng(), 16); },
     fitRadius: (metres) => { if (rider) fit(rider.getLatLng().toBounds(2 * metres)); },
   };

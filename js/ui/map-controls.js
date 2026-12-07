@@ -1,4 +1,4 @@
-// Follow, Zoom menu and Fit all.
+// Follow and the Zoom menu.
 import { $, h, show } from '../dom.js';
 import { distanceUnit } from '../format.js';
 
@@ -22,7 +22,7 @@ function zoomOptions(map) {
       enabled: map.hasRider,
       run: () => map.fitRadius(r * distanceUnit().metres),
     })),
-    { id: 'route', label: () => 'Whole route', visible: map.hasRoute, run: extent(map.fitRoute) },
+    { id: 'extent', label: () => 'Extent', enabled: () => map.hasRider() || map.hasRoute(), run: extent(map.fitAll) },
   ];
 }
 
@@ -38,7 +38,6 @@ export function wireMapControls(map) {
       options.forEach((o, i) => {
         items[i].textContent = o.label();
         items[i].disabled = !!o.enabled && !o.enabled();
-        show(items[i], !o.visible || o.visible());
       });
     }
     show(menu, open);
@@ -49,5 +48,4 @@ export function wireMapControls(map) {
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.zoom-wrap')) toggle(false); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
   $('btn-follow').onclick = map.toggleFollow;
-  $('btn-fit').onclick = () => { map.setFollow(false); map.fitAll(); };
 }
