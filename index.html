@@ -38,7 +38,17 @@
 
     <div class="map-tools">
       <button id="btn-follow" class="tool" aria-pressed="false" title="Keep the rider in view as they move">Follow: off</button>
-      <button id="btn-rider" class="tool" title="Center on rider once">Rider</button>
+      <div class="zoom-wrap">
+        <button id="btn-zoom" class="tool" aria-haspopup="true" aria-expanded="false" title="Choose what to zoom to">Zoom ▾</button>
+        <div id="zoom-menu" class="zoom-menu hidden">
+          <button data-zoom="rider">Rider</button>
+          <button data-zoom="ride">Ride so far</button>
+          <button data-zoom="r5" data-radius="5">5 mi radius</button>
+          <button data-zoom="r10" data-radius="10">10 mi radius</button>
+          <button data-zoom="r20" data-radius="20">20 mi radius</button>
+          <button data-zoom="route">Whole route</button>
+        </div>
+      </div>
       <button id="btn-fit" class="tool" title="Show the whole ride and route">Fit all</button>
     </div>
 

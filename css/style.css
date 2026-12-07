@@ -57,6 +57,14 @@ button { cursor: pointer; font: inherit; }
   background: var(--panel); color: var(--text); border: 1px solid #2a2f3a;
   border-radius: 8px; padding: 8px 10px; font-size: 13px; text-align: left;
 }
+.zoom-wrap { position: relative; display: grid; }
+.zoom-menu {
+  position: absolute; left: calc(100% + 6px); top: 0; display: flex; flex-direction: column; width: max-content;
+  background: #171a21; border: 1px solid #2a2f3a; border-radius: 8px; overflow: hidden;
+}
+.zoom-menu button { background: none; border: 0; color: var(--text); text-align: left; padding: 9px 14px; font-size: 13px; }
+.zoom-menu button:hover { background: #3a3f4b; }
+.zoom-menu button:disabled { color: var(--muted); cursor: default; }
 .tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .stats {

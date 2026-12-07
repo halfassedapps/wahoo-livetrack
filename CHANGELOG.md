@@ -3,6 +3,7 @@
 ## 0.2.0 - 2026-12-07
 - Show the planned route's name under the rider's name.
 - Tap Speed, Elevation, Heart rate, Power, Cadence or Temp for a graph of the ride so far.
+- The Rider button is now a Zoom menu: rider, ride so far, 5 / 10 / 20 mile (or km) radius, whole route.
 
 ## 0.1.1 - 2026-12-07
 - Fix: viewer crashed on load and never showed a ride.

@@ -48,7 +48,7 @@ function showLanding(err) {
 let map, trackLine, routeLine, rider, startPin, finishPin;
 
 function initMap() {
-  map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([39.5, -98.35], 4);
+  map = L.map('map', { zoomControl: false, preferCanvas: true, zoomSnap: 0.25 }).setView([39.5, -98.35], 4);
   // On phones the stats sheet owns the bottom, so map controls go top right.
   const corner = isMobile() ? 'topright' : 'bottomleft';
   L.control.zoom({ position: corner }).addTo(map);
@@ -90,18 +90,54 @@ function centerOnRider() {
 
 const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
 
-function fitAll() {
-  const b = L.latLngBounds([]);
-  if (trackLine.getLatLngs().length) b.extend(trackLine.getBounds());
-  if (routeLine.getLatLngs().length) b.extend(routeLine.getBounds());
+// Fit bounds into the part of the map not covered by the stats panel
+// (bottom sheet on phones, right side otherwise).
+function fitBoundsClear(b) {
   if (!b.isValid()) return;
-  // Keep the ride clear of the stats panel (bottom sheet on phones, right side otherwise).
   const panel = $('stats');
   map.fitBounds(b, {
     paddingTopLeft: [40, 60],
     paddingBottomRight: isMobile() ? [40, panel.offsetHeight + 24] : [panel.offsetWidth + 40, 40],
     maxZoom: 16,
   });
+}
+
+function fitAll() {
+  const b = L.latLngBounds([]);
+  if (trackLine.getLatLngs().length) b.extend(trackLine.getBounds());
+  if (routeLine.getLatLngs().length) b.extend(routeLine.getBounds());
+  fitBoundsClear(b);
+}
+
+// Rider and radius views keep Follow as it was (it just keeps that zoom centered);
+// the extent views turn it off so the next fix doesn't pan away from them.
+function zoomTo(kind, radius) {
+  if (kind === 'ride' || kind === 'route') {
+    setFollow(false);
+    const line = kind === 'ride' ? trackLine : routeLine;
+    if (line.getLatLngs().length) fitBoundsClear(line.getBounds());
+  } else if (rider) {
+    if (radius) {
+      const meters = radius * (S.metric ? 1000 : 1609.344);
+      fitBoundsClear(rider.getLatLng().toBounds(2 * meters));
+    } else {
+      map.setView(rider.getLatLng(), 16);
+    }
+  }
+}
+
+function toggleZoomMenu(open) {
+  const menu = $('zoom-menu');
+  if (open) {
+    for (const item of menu.children) {
+      const kind = item.dataset.zoom;
+      if (kind === 'route') item.classList.toggle('hidden', !routeLine.getLatLngs().length);
+      else item.disabled = !rider;
+      if (item.dataset.radius) item.textContent = `${item.dataset.radius} ${S.metric ? 'km' : 'mi'} radius`;
+    }
+  }
+  menu.classList.toggle('hidden', !open);
+  $('btn-zoom').setAttribute('aria-expanded', String(open));
 }
 
 // ---------- data loading ----------
@@ -414,10 +450,14 @@ function wireUi() {
     };
   }
   $('chart-close').onclick = closeChart;
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChart(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeChart(); toggleZoomMenu(false); } });
   window.addEventListener('resize', () => { if (chartKey) renderChart(sortedRecords()); });
   $('btn-follow').onclick = () => setFollow(!S.follow);
-  $('btn-rider').onclick = centerOnRider;
+  $('btn-zoom').onclick = () => toggleZoomMenu($('zoom-menu').classList.contains('hidden'));
+  for (const item of $('zoom-menu').children) {
+    item.onclick = () => { toggleZoomMenu(false); zoomTo(item.dataset.zoom, Number(item.dataset.radius) || 0); };
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.zoom-wrap')) toggleZoomMenu(false); }, true);
   $('btn-fit').onclick = () => { setFollow(false); fitAll(); };
   $('units').onchange = (e) => { S.metric = e.target.value === 'metric'; localStorage.setItem('lt_units', e.target.value); render(); };
   $('stats-toggle').onclick = () => {
