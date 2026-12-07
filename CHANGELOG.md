@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-12-07
+- Show the planned route's name under the rider's name.
+- Tap Speed, Elevation, Heart rate, Power, Cadence or Temp for a graph of the ride so far.
+
 ## 0.1.1 - 2026-12-07
 - Fix: viewer crashed on load and never showed a ride.
 - Fix: on phones the stats sheet covered the zoom and layer buttons.

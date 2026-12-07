@@ -30,7 +30,7 @@ button { cursor: pointer; font: inherit; }
 #map { position: absolute; inset: 0; z-index: 0; }
 .topbar {
   position: absolute; top: 0; left: 0; right: 0; z-index: 500;
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px;
   padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
   background: linear-gradient(to bottom, rgba(15,17,21,.9), rgba(15,17,21,0));
   pointer-events: none;
@@ -42,6 +42,12 @@ button { cursor: pointer; font: inherit; }
 .badge.ended, .badge.expired { background: #555c6a; }
 .updated { font-size: 13px; color: var(--text); text-shadow: 0 1px 3px #000; }
 .updated.stale { color: var(--warn); }
+.route-name {
+  flex-basis: 100%; font-size: 13px; text-shadow: 0 1px 3px #000;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.has-route .map-tools { top: 76px; }
+.has-route .topbar { background: linear-gradient(to bottom, rgba(15,17,21,.95) 55%, rgba(15,17,21,0)); padding-bottom: 16px; }
 
 .map-tools {
   position: absolute; z-index: 500; left: 12px; top: 56px;
@@ -79,6 +85,28 @@ button { cursor: pointer; font: inherit; }
   max-width: calc(100% - 24px);
 }
 
+/* Graphs */
+.stat.graphable { cursor: pointer; }
+.stat.graphable label::after { content: " ↗"; color: var(--accent); }
+.hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
+.chart-panel {
+  position: absolute; z-index: 650; left: 12px; right: 324px; bottom: 24px; max-width: 900px;
+  background: #171a21; border: 1px solid #2a2f3a; border-radius: var(--radius); padding: 10px 12px;
+}
+.chart-head { display: flex; align-items: flex-start; gap: 8px; }
+.chart-tabs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.chart-tabs button, .chart-close { background: none; border: 1px solid #2a2f3a; border-radius: 999px; color: var(--text); font-size: 12px; padding: 4px 10px; }
+.chart-tabs button[aria-pressed="true"] { background: #3a3f4b; border-color: #6a7180; }
+.chart-summary { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.chart-host { height: 220px; color: var(--muted); font-size: 13px; }
+.chart-host svg { display: block; touch-action: none; }
+.chart-host text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart-host text.tip { fill: var(--text); font-size: 12px; font-weight: 600; }
+.chart-host .grid-line { stroke: #2a2f3a; }
+.chart-host .series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-host .cross { stroke: var(--muted); stroke-dasharray: 3 3; }
+.chart-host .dot { fill: var(--accent); stroke: #171a21; stroke-width: 2; }
+
 /* Rider marker */
 .rider-dot {
   width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
@@ -103,5 +131,9 @@ button { cursor: pointer; font: inherit; }
   .stat b { font-size: 17px; }
   .leaflet-control-attribution { font-size: 9px; }
   .leaflet-top.leaflet-right { top: 40px; }
+  .has-route .leaflet-top.leaflet-right { top: 64px; }
+  .route-name { white-space: normal; }
+  .chart-panel { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .has-route .map-tools, .has-route .leaflet-top.leaflet-right { margin-top: 12px; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
 }

@@ -31,6 +31,7 @@
         <span id="state-badge" class="badge">Loading</span>
       </div>
       <div class="updated" id="updated">—</div>
+      <div id="route-name" class="route-name hidden"></div>
     </header>
 
     <div id="map"></div>
@@ -47,15 +48,16 @@
         <div class="grid">
           <div class="stat"><label>Distance</label><b id="s-dist">—</b></div>
           <div class="stat"><label>Moving time</label><b id="s-time">—</b></div>
-          <div class="stat"><label>Speed</label><b id="s-speed">—</b></div>
+          <div class="stat" data-metric="speed" role="button" tabindex="0"><label>Speed</label><b id="s-speed">—</b></div>
           <div class="stat"><label>Avg speed</label><b id="s-avg">—</b></div>
-          <div class="stat"><label>Elevation</label><b id="s-alt">—</b></div>
+          <div class="stat" data-metric="alt" role="button" tabindex="0"><label>Elevation</label><b id="s-alt">—</b></div>
           <div class="stat"><label>Climbed</label><b id="s-asc">—</b></div>
-          <div class="stat"><label>Heart rate</label><b id="s-hr">—</b></div>
-          <div class="stat"><label>Power</label><b id="s-pwr">—</b></div>
-          <div class="stat"><label>Cadence</label><b id="s-cad">—</b></div>
-          <div class="stat"><label>Temp</label><b id="s-temp">—</b></div>
+          <div class="stat" data-metric="hr" role="button" tabindex="0"><label>Heart rate</label><b id="s-hr">—</b></div>
+          <div class="stat" data-metric="power" role="button" tabindex="0"><label>Power</label><b id="s-pwr">—</b></div>
+          <div class="stat" data-metric="cad" role="button" tabindex="0"><label>Cadence</label><b id="s-cad">—</b></div>
+          <div class="stat" data-metric="temp" role="button" tabindex="0"><label>Temp</label><b id="s-temp">—</b></div>
         </div>
+        <div class="hint">Tap a stat marked ↗ for its graph</div>
         <div id="route-row" class="route-row hidden">
           <label>Planned route</label>
           <div class="bar"><div id="route-bar"></div></div>
@@ -71,6 +73,15 @@
         </div>
       </div>
     </aside>
+
+    <section id="chart-panel" class="chart-panel hidden" role="dialog" aria-label="Ride graph">
+      <div class="chart-head">
+        <div id="chart-tabs" class="chart-tabs"></div>
+        <button id="chart-close" class="chart-close" aria-label="Close graph">✕</button>
+      </div>
+      <div id="chart-summary" class="chart-summary"></div>
+      <div id="chart-host" class="chart-host"></div>
+    </section>
 
     <div id="banner" class="banner hidden"></div>
   </section>

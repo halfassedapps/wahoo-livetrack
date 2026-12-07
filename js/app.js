@@ -1,7 +1,8 @@
 import { inflate } from 'https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.esm.mjs';
 import { decodeChunk, decodeFit, toRecord, toSession, MSG } from './fit.js';
+import { drawChart } from './chart.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.2.0';
 const WAHOO = 'https://www.wahooligan.com';
 const POLL_MS = 30000;       // page re-fetch when the live feed is quiet
 const STALE_MS = 90000;      // "no data" warning threshold
@@ -194,6 +195,7 @@ async function loadRoute(id, reverse) {
     if (reverse) pts = pts.reverse();
     const hasDist = pts.length && pts[pts.length - 1].dist != null;
     S.route = {
+      name: (meta.name || '').trim(),
       coords: pts.map((p) => [p.lat, p.lon]),
       total: hasDist ? Math.abs(pts[pts.length - 1].dist - pts[0].dist) : polylineLength(pts),
     };
@@ -267,7 +269,18 @@ function render() {
     rider.getElement()?.firstChild?.classList.toggle('idle', S.state !== 'in_progress');
     if (S.follow) map.panTo(ll, { animate: true });
   }
+  renderRouteName();
   renderStats(recs);
+  markGraphable(recs);
+  renderChart(recs);
+}
+
+function renderRouteName() {
+  const name = S.route && S.route.name;
+  const done = S.state === 'completed' || S.state === 'expired';
+  $('route-name').textContent = name ? `${$('rider-name').textContent} ${done ? 'followed' : 'is following'} a route: ${name}` : '';
+  $('route-name').classList.toggle('hidden', !name);
+  $('viewer').classList.toggle('has-route', !!name);
 }
 
 function renderStats(recs) {
@@ -329,8 +342,78 @@ function setState(st) {
   b.className = 'badge ' + ({ in_progress: 'live', paused: 'paused', completed: 'ended', expired: 'expired' }[S.state] || '');
 }
 
+// ---------- graphs ----------
+// Values are converted to display units before plotting so the axis ticks come out round.
+const METRICS = {
+  speed: { label: 'Speed', zero: true, conv: (v) => v * (S.metric ? 3.6 : 2.236936), unit: () => (S.metric ? 'km/h' : 'mph'), digits: 1 },
+  alt: { label: 'Elevation', conv: (v) => v * (S.metric ? 1 : 3.28084), unit: () => (S.metric ? 'm' : 'ft'), digits: 0 },
+  hr: { label: 'Heart rate', unit: () => 'bpm', digits: 0 },
+  power: { label: 'Power', zero: true, unit: () => 'W', digits: 0 },
+  cad: { label: 'Cadence', zero: true, unit: () => 'rpm', digits: 0 },
+  temp: { label: 'Temp', conv: (v) => (S.metric ? v : v * 9 / 5 + 32), unit: () => (S.metric ? '°C' : '°F'), digits: 0 },
+};
+let chartKey = null, chartHoverT = null;
+
+const hasData = (recs, k) => recs.some((r) => r[k] != null);
+
+function markGraphable(recs) {
+  for (const tile of document.querySelectorAll('[data-metric]')) {
+    tile.classList.toggle('graphable', hasData(recs, tile.dataset.metric));
+  }
+}
+
+function openChart(key) {
+  const recs = sortedRecords();
+  if (!hasData(recs, key)) return;
+  chartKey = key;
+  chartHoverT = null;
+  $('chart-panel').classList.remove('hidden');
+  renderChart(recs);
+}
+
+function closeChart() {
+  chartKey = null;
+  $('chart-panel').classList.add('hidden');
+}
+
+function renderChart(recs) {
+  if (!chartKey) return;
+  const tabs = $('chart-tabs');
+  tabs.textContent = '';
+  for (const [k, def] of Object.entries(METRICS)) {
+    if (!hasData(recs, k)) continue;
+    const b = document.createElement('button');
+    b.textContent = def.label;
+    b.setAttribute('aria-pressed', String(k === chartKey));
+    b.onclick = () => openChart(k);
+    tabs.appendChild(b);
+  }
+  const def = METRICS[chartKey];
+  const points = [];
+  let sum = 0, max = -Infinity;
+  for (const r of recs) {
+    if (r[chartKey] == null) continue;
+    const v = def.conv ? def.conv(r[chartKey]) : r[chartKey];
+    points.push({ t: r.time, v });
+    sum += v;
+    if (v > max) max = v;
+  }
+  const format = (v) => `${v.toFixed(def.digits)} ${def.unit()}`;
+  $('chart-summary').textContent = points.length ? `Average ${format(sum / points.length)} · Max ${format(max)}` : 'No data yet.';
+  drawChart($('chart-host'), points, { zero: def.zero, format, hoverT: chartHoverT, onHover: (t) => { chartHoverT = t; } });
+}
+
 // ---------- UI ----------
 function wireUi() {
+  for (const tile of document.querySelectorAll('[data-metric]')) {
+    tile.onclick = () => openChart(tile.dataset.metric);
+    tile.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openChart(tile.dataset.metric); }
+    };
+  }
+  $('chart-close').onclick = closeChart;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChart(); });
+  window.addEventListener('resize', () => { if (chartKey) renderChart(sortedRecords()); });
   $('btn-follow').onclick = () => setFollow(!S.follow);
   $('btn-rider').onclick = centerOnRider;
   $('btn-fit').onclick = () => { setFollow(false); fitAll(); };
