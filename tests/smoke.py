@@ -109,6 +109,32 @@ def check_ended(browser, base):
     print('ok ended')
 
 
+def check_route_kept_after_end(browser, base):
+    pg = browser.new_page()
+    live = mock_wahoo('normal')
+    ended = ('<html><head><title>Wahoo | TEST RIDER</title></head><body><div data-channel="abc" data-live="true" '
+             'data-route-id="" data-workout-state="completed" data-lat="39.1" data-lon="-84.5"></div>'
+             f'<script>window.livetrack_fit = {json.dumps([ride_chunk("normal")])};</script></body></html>')
+    over = []
+
+    def handle(route):
+        if over and route.request.url.endswith('t_testtoken'):
+            route.fulfill(headers={'access-control-allow-origin': '*'}, content_type='text/html', body=ended)
+        else:
+            live(route)
+    pg.route('https://www.wahooligan.com/**', handle)
+    pg.route('https://cdn.wahooligan.com/**', handle)
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#route-row:not(.hidden)')
+    over.append(True)
+    pg.reload()
+    pg.wait_for_selector('#state-badge.ended')
+    pg.wait_for_selector('#route-row:not(.hidden)')
+    assert pg.inner_text('#route-name') == 'Test Rider followed a route: Test Loop'
+    pg.close()
+    print('ok route kept after end')
+
+
 def check(browser, base, mode, device, size):
     pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
     errors = []
@@ -186,6 +212,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome')
         check_ended(browser, base)
+        check_route_kept_after_end(browser, base)
         for mode in ['normal', 'paused', 'off', 'reverse']:
             for device, size in [('desktop', (1280, 800)), ('phone', (390, 760))]:
                 check(browser, base, mode, device, size)

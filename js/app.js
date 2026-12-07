@@ -37,6 +37,16 @@ function startViewer(token) {
   let disconnect = () => {};
   let lastFeedAt = 0;
   let needsFit = true;
+  let assigned = null; // the route Wahoo currently names: { id, reverse } or null
+
+  // Wahoo drops the route when a ride ends, so a finished ride falls back to
+  // the last one this browser saw.
+  async function syncRoute() {
+    if (assigned) prefs.rememberRoute(token, assigned);
+    const wanted = assigned || (describeState(state).over ? prefs.recallRoute(token) : null);
+    await routes.select(wanted?.id ?? null, wanted?.reverse ?? false);
+  }
+  const assign = (id, reverse) => { assigned = id ? { id, reverse } : null; };
 
   // One snapshot of everything on screen, handed to each view.
   function snapshot() {
@@ -65,17 +75,21 @@ function startViewer(token) {
       onData: ({ messages, state: next }) => {
         lastFeedAt = Date.now();
         ride.add(messages);
+        const changed = next && next !== state;
         if (next) state = next;
         render();
+        if (changed) syncRoute().then(render);
       },
       onNewWorkout: () => {
         lastFeedAt = Date.now();
         ride.clear();
+        prefs.forgetRoute(token);
         needsFit = true;
         refresh().catch(() => {});
       },
       onRoute: async (id, reverse) => {
-        await routes.select(id, reverse);
+        assign(id, reverse);
+        await syncRoute();
         render();
       },
     });
@@ -104,7 +118,8 @@ function startViewer(token) {
     ride.add(page.messages);
     state = config.state || 'none';
     if (channelChanged) connect();
-    await routes.select(config.routeId, config.reverse);
+    assign(config.routeId, config.reverse);
+    await syncRoute();
     render();
     fitOnce();
   }

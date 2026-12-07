@@ -9,6 +9,7 @@
 - "Moving time" is now "Ride time".
 - Fix: a finished ride would have shown an empty map, and could flip from "Ended" to "Expired".
 - A finished ride shows when it finished, and stops polling once Wahoo marks it no longer live.
+- A finished ride keeps showing its planned route, if this browser saw it during the ride.
 - Internal: split the code into data, model and UI modules; split the stylesheet; added a browser smoke test.
 - The Rider button is now a Zoom menu: rider, ride so far, 5 / 10 / 20 mile (or km) radius, whole route.
 
