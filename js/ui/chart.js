@@ -1,6 +1,8 @@
 // Single-series ride graph: SVG line over clock time (or route distance, with the
 // route's elevation shaded behind it) and a hover/touch readout.
 const NS = 'http://www.w3.org/2000/svg';
+import { fmtClock } from '../format.js';
+
 const GAP_MS = 30000; // break the line across pauses and dropouts
 
 function el(parent, tag, attrs, text) {
@@ -11,7 +13,6 @@ function el(parent, tag, attrs, text) {
   return n;
 }
 
-const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 // Average into at most `n` time buckets so long rides stay readable.
 function downsample(points, n) {
@@ -41,7 +42,7 @@ function niceTicks(lo, hi, count) {
 // t is a timestamp unless domain/xLabel say otherwise. backdrop is unscaled context
 // (no axis of its own). hoverT keeps the readout in place across live redraws.
 export function drawChart(host, points, opts) {
-  const { zero, format, hoverT, onHover, domain, gap = GAP_MS, xLabel = clock, backdrop, backdropLabel } = opts;
+  const { zero, format, hoverT, onHover, domain, gap = GAP_MS, xLabel = fmtClock, backdrop, backdropLabel } = opts;
   host.textContent = '';
   const W = host.clientWidth, H = host.clientHeight;
   const m = { l: 44, r: 10, t: 22, b: 20 };

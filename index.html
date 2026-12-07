@@ -6,7 +6,10 @@
   <meta name="referrer" content="no-referrer">
   <title>LiveTrack Viewer</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/map.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <link rel="stylesheet" href="css/chart.css">
 </head>
 <body>
   <!-- Landing: paste a link -->
@@ -40,14 +43,7 @@
       <button id="btn-follow" class="tool" aria-pressed="false" title="Keep the rider in view as they move">Follow: off</button>
       <div class="zoom-wrap">
         <button id="btn-zoom" class="tool" aria-haspopup="true" aria-expanded="false" title="Choose what to zoom to">Zoom ▾</button>
-        <div id="zoom-menu" class="zoom-menu hidden">
-          <button data-zoom="rider">Rider</button>
-          <button data-zoom="ride">Ride so far</button>
-          <button data-zoom="r5" data-radius="5">5 mi radius</button>
-          <button data-zoom="r10" data-radius="10">10 mi radius</button>
-          <button data-zoom="r20" data-radius="20">20 mi radius</button>
-          <button data-zoom="route">Whole route</button>
-        </div>
+        <div id="zoom-menu" class="zoom-menu hidden"></div>
       </div>
       <button id="btn-fit" class="tool" title="Show the whole ride and route">Fit all</button>
     </div>
@@ -62,34 +58,16 @@
       </div>
       <div class="stats-body">
         <div id="tab-stats">
-        <div class="grid">
-          <div class="stat"><label>Distance</label><b id="s-dist">—</b></div>
-          <div class="stat"><label>Ride time</label><b id="s-time">—</b></div>
-          <div class="stat" data-metric="speed" role="button" tabindex="0"><label>Speed</label><b id="s-speed">—</b></div>
-          <div class="stat"><label>Avg speed</label><b id="s-avg">—</b></div>
-          <div class="stat" data-metric="alt" role="button" tabindex="0"><label>Elevation</label><b id="s-alt">—</b></div>
-          <div class="stat"><label>Climbed</label><b id="s-asc">—</b></div>
-          <div class="stat" data-metric="hr" role="button" tabindex="0"><label>Heart rate</label><b id="s-hr">—</b></div>
-          <div class="stat" data-metric="power" role="button" tabindex="0"><label>Power</label><b id="s-pwr">—</b></div>
-          <div class="stat" data-metric="cad" role="button" tabindex="0"><label>Cadence</label><b id="s-cad">—</b></div>
-          <div class="stat" data-metric="temp" role="button" tabindex="0"><label>Temp</label><b id="s-temp">—</b></div>
-        </div>
-        <div class="hint">Tap a stat marked ↗ for its graph</div>
-        <div id="route-row" class="route-row hidden">
-          <label>Planned route</label>
-          <div class="bar"><div id="route-bar"></div></div>
-          <span id="route-text">—</span>
-        </div>
+          <div id="stat-grid" class="grid"></div>
+          <div class="hint">Tap a stat marked ↗ for its graph</div>
+          <div id="route-row" class="route-row hidden">
+            <label>Planned route</label>
+            <div class="bar"><div id="route-bar"></div></div>
+            <span id="route-text">—</span>
+          </div>
         </div>
         <div id="tab-info" class="hidden">
-          <div class="grid">
-            <div class="stat route-only"><label>Est. finish</label><b id="i-eta">—</b></div>
-            <div class="stat route-only"><label>Route climb</label><b id="i-climb">—</b></div>
-            <div class="stat"><label>Stopped</label><b id="i-stopped">—</b></div>
-            <div class="stat"><label>Grade</label><b id="i-grade">—</b></div>
-            <div class="stat"><label>ELEMNT battery</label><b id="i-batt">—</b></div>
-            <div class="stat"><label>GPS accuracy</label><b id="i-gps">—</b></div>
-          </div>
+          <div id="info-grid" class="grid"></div>
           <div id="cue-block" class="cue-block hidden">
             <label>Turn cues</label>
             <ol id="cue-list" class="cue-list"></ol>

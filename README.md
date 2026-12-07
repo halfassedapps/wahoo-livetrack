@@ -14,10 +14,32 @@ Open `https://halfassedapps.github.io/wahoo-livetrack/?t=<token>` or paste the f
 Wahoo's LiveTrack page embeds the ride as gzipped FIT chunks (`window.livetrack_fit`)
 and pushes new chunks over a Faye channel at `mb.wahooligan.com`. Both allow
 cross-origin requests, so this page reads them directly and decodes FIT in the browser
-(`js/fit.js`).
+(`js/data/fit.js`).
 
 This relies on Wahoo's undocumented internals and can break without notice.
 Unofficial; not affiliated with Wahoo Fitness.
+
+## Layout
+| Path | Responsibility |
+|---|---|
+| `js/app.js` | Entry point; wires data, model and screen together |
+| `js/data/` | `wahoo.js` (everything Wahoo-specific) and `fit.js` (decoder) |
+| `js/model/` | Ride figures, route geometry, workout states. No DOM |
+| `js/ui/` | One module per screen component |
+| `js/format.js`, `js/prefs.js`, `js/dom.js` | Units, saved settings, DOM helpers |
+| `css/` | One stylesheet per component |
+
+Dependencies point one way: `ui` and `model` never fetch, and only `data/wahoo.js`
+knows Wahoo's URLs and payload shape. To add a figure to the panel, add a line to
+`js/ui/tiles.js`; to make it graphable, add one to `GRAPHS` in `js/ui/graphs.js`.
+
+## Run and test
+No build step. `python3 -m http.server`, then open `http://localhost:8000/?t=<token>`.
+
+The smoke test drives the page in Chrome against a made-up ride (no real link needed):
+
+    pip install playwright
+    python3 tests/smoke.py
 
 ## Versioning
 Semantic versions: patch = fix, minor = feature, major = overhaul. Version lives in

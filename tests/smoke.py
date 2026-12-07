@@ -1,0 +1,172 @@
+"""Browser smoke test against a synthetic ride. Needs Chrome and `pip install playwright`."""
+import base64, functools, gzip, http.server, json, math, struct, sys, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+APP = str(Path(__file__).resolve().parent.parent)
+FIT_EPOCH = 631065600
+
+
+def fit(messages):
+    """messages: [(global_num, [(field, struct_fmt, base_type)], rows)] -> FIT bytes."""
+    body = b''
+    for num, fields, rows in messages:
+        body += bytes([0x40, 0, 0]) + struct.pack('<HB', num, len(fields))
+        for field, fmt, base in fields:
+            body += bytes([field, struct.calcsize('<' + fmt), base])
+        for row in rows:
+            body += b'\x00' + struct.pack('<' + ''.join(f[1] for f in fields), *row)
+    return struct.pack('<BBHI4s', 12, 16, 100, len(body), b'.FIT') + body + b'\0\0'
+
+
+semi = lambda deg: int(deg * 2**31 / 180)
+metres = lambda a, b: math.hypot((b[0] - a[0]) * 111195, (b[1] - a[1]) * 111195 * math.cos(math.radians(a[0])))
+loop = lambda f: (39.10 + 0.03 * math.sin(2 * math.pi * f), -84.50 + 0.04 * (1 - math.cos(2 * math.pi * f)))
+altitude = lambda f: 200 + 80 * math.sin(6 * math.pi * f) ** 2 + 40 * f * (1 - f)
+
+
+def ride_chunk(mode):
+    """800 s of riding 40% of the loop, then 100 s stopped."""
+    now = int(time.time()) - FIT_EPOCH
+    fields = [(253, 'I', 0x86), (0, 'i', 0x85), (1, 'i', 0x85), (2, 'H', 0x84), (3, 'B', 0x02), (5, 'I', 0x86),
+              (7, 'H', 0x84), (9, 'h', 0x83), (31, 'B', 0x02), (81, 'B', 0x02)]
+    rows, dist, previous = [], 0, None
+    for i in range(900):
+        f = 0.4 * min(i, 800) / 800
+        lat, lon = loop(1 - f if mode == 'reverse' else f)
+        if mode == 'off' and i > 600:
+            lat += 0.01
+        if previous:
+            dist += metres(previous, (lat, lon))
+        previous = (lat, lon)
+        rows.append((now - 900 + i, semi(lat), semi(lon), int((altitude(f) + 500) * 5), 130 + int(20 * math.sin(i / 60)),
+                     int(dist * 100), 200 + int(60 * math.sin(i / 25)), 350, 4, 174 if i % 300 == 0 else 255))
+    session = [(253, 'I', 0x86), (7, 'I', 0x86), (8, 'I', 0x86), (9, 'I', 0x86)]
+    data = fit([(20, fields, rows), (18, session, [(now, 900000, 900000, int(dist * 100))])])
+    return base64.b64encode(gzip.compress(data)).decode()
+
+
+def route_file():
+    points = [loop(i / 400) for i in range(401)]
+    cum = [0]
+    for a, b in zip(points, points[1:]):
+        cum.append(cum[-1] + metres(a, b))
+    names = [b'Turn left onto Maple St', b'Turn right onto River Road', b'', b'Sharp left onto Hill Lane']
+    cues = [(0, semi(points[k][0]), semi(points[k][1]), int(cum[k] * 100), [6, 7, 23, 20][j % 4], names[j % 4])
+            for j, k in enumerate(range(20, 400, 25))]
+    track = [(semi(p[0]), semi(p[1]), int((altitude(i / 400) + 500) * 5), int(cum[i] * 100)) for i, p in enumerate(points)]
+    return fit([(20, [(0, 'i', 0x85), (1, 'i', 0x85), (2, 'H', 0x84), (5, 'I', 0x86)], track),
+                (32, [(1, 'I', 0x86), (2, 'i', 0x85), (3, 'i', 0x85), (4, 'I', 0x86), (5, 'B', 0x00), (6, '40s', 0x07)], cues)])
+
+
+def mock_wahoo(mode):
+    page = ('<html><head><title>Wahoo | TEST RIDER</title></head><body><div data-channel="abc" '
+            'data-mb-url="https://mb.test.invalid/faye" data-route-id="7" '
+            f'data-reverse="{str(mode == "reverse").lower()}" data-workout-state="in_progress" data-lat="39.1" '
+            'data-lon="-84.5" data-metric-units="false"></div>'
+            f'<script>window.livetrack_fit = {json.dumps([ride_chunk(mode)])};</script></body></html>')
+    cors = {'access-control-allow-origin': '*'}
+
+    def handle(route):
+        url = route.request.url
+        if '/routes/' in url:
+            route.fulfill(headers=cors, json={'name': 'Test Loop', 'ascent': '240.0',
+                                              'file': {'url': 'https://cdn.wahooligan.com/r.fit'}})
+        elif url.endswith('r.fit'):
+            route.fulfill(headers=cors, body=route_file())
+        else:
+            route.fulfill(headers=cors, content_type='text/html', body=page)
+    return handle
+
+
+def check(browser, base, mode, device, size):
+    pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
+    errors = []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    handler = mock_wahoo(mode)
+    pg.route('https://www.wahooligan.com/**', handler)
+    pg.route('https://cdn.wahooligan.com/**', handler)
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#route-row:not(.hidden)')
+    text = lambda i: pg.inner_text('#' + i)
+
+    assert text('rider-name') == 'Test Rider'
+    assert text('state-badge') == 'Live'
+    assert text('route-name') == 'Test Rider is following a route: Test Loop'
+    assert text('s-hr').endswith(' bpm') and text('s-pwr').endswith(' W')
+    assert 'of 13.3 mi' in text('route-text')
+    assert ('off route' in text('route-text')) == (mode == 'off'), text('route-text')
+    if mode != 'off':
+        assert text('route-text').startswith('5.3'), text('route-text')
+
+    for control in ['.leaflet-control-zoom-in', '.leaflet-control-layers-toggle']:
+        assert pg.eval_on_selector(control, '''e => { const r = e.getBoundingClientRect();
+            return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }'''), control + ' covered'
+
+    pg.click('[data-tab=info]')
+    assert text('i-climb') == '787 ft' and text('i-batt') == '87%' and text('i-grade') == '3.5%'
+    assert text('i-stopped') == '1:40' and text('i-gps') == '±13 ft' and text('i-eta') != '—'
+    cues = pg.locator('#cue-list li').count()
+    if mode == 'reverse':
+        assert cues == 0 and 'reversed' in text('cue-note')
+    else:
+        assert cues == 16 and 'in ' in pg.inner_text('#cue-list li.next')
+        gap = pg.evaluate('''() => document.querySelector('#cue-list li.next').getBoundingClientRect().top
+                                  - document.getElementById('cue-list').getBoundingClientRect().top''')
+        assert abs(gap) < 2, f'next turn should be scrolled to the top, off by {gap}'
+
+    pg.click('[data-tab=stats]')
+    pg.click('[data-metric=power]')
+    box = pg.locator('#chart-host svg').bounding_box()
+    pg.mouse.move(box['x'] + box['width'] * 0.2, box['y'] + box['height'] / 2)
+    tip = pg.text_content('#chart-host .tip')
+    assert ' W · elev ' in tip and tip.endswith(' mi'), tip
+    assert text('chart-summary').startswith('Average ')
+    pg.click('#chart-close')
+    assert not pg.is_visible('#chart-panel')
+
+    pg.click('#btn-zoom')
+    assert pg.locator('#zoom-menu button:visible').count() == 6
+    pg.click('#btn-zoom')
+    for kind in ['rider', 'ride', 'r5', 'r10', 'r20', 'route']:
+        pg.click('#btn-zoom')
+        pg.click(f'[data-zoom={kind}]')
+    pg.click('#btn-follow')
+    assert text('btn-follow') == 'Follow: on'
+    pg.wait_for_timeout(800)  # let zoom and pan animations settle before dragging
+    pg.mouse.move(size[0] / 2, 250)
+    pg.mouse.down()
+    pg.mouse.move(size[0] / 2 + 120, 300, steps=8)
+    pg.mouse.up()
+    assert text('btn-follow') == 'Follow: off', 'dragging must turn Follow off'
+
+    pg.select_option('#units', 'metric')
+    assert text('s-dist').endswith(' km') and text('s-alt').endswith(' m')
+    assert not errors, errors
+    pg.close()
+    print('ok', mode, device)
+
+
+def main():
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=APP)
+    handler.func.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}/'
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chrome')
+        for mode in ['normal', 'off', 'reverse']:
+            for device, size in [('desktop', (1280, 800)), ('phone', (390, 760))]:
+                check(browser, base, mode, device, size)
+        landing = browser.new_page()
+        landing.goto(base)
+        landing.fill('#link-input', 'nope')
+        landing.click('#link-form button')
+        assert landing.is_visible('#landing-error')
+        print('ok landing')
+        browser.close()
+    server.shutdown()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

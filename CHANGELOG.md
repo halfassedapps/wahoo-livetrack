@@ -7,6 +7,7 @@
 - Heart rate and power graphs run along the planned route, over its elevation profile.
 - Route progress follows your position on the route (and says when you're off it) instead of the odometer.
 - "Moving time" is now "Ride time".
+- Internal: split the code into data, model and UI modules; split the stylesheet; added a browser smoke test.
 - The Rider button is now a Zoom menu: rider, ride so far, 5 / 10 / 20 mile (or km) radius, whole route.
 
 ## 0.1.1 - 2026-12-07

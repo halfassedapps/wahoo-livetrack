@@ -1,0 +1,92 @@
+// The Leaflet map. It never moves on its own unless Follow is on.
+import { isPhone } from '../dom.js';
+import { prefs } from '../prefs.js';
+
+const OSM = '&copy; OpenStreetMap contributors';
+const BASE_LAYERS = {
+  Streets: ['https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', 19, OSM],
+  Topo: ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', 17, `${OSM}, SRTM | &copy; OpenTopoMap (CC-BY-SA)`],
+  Satellite: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 19, 'Imagery &copy; Esri'],
+};
+
+const icon = (className, size) => L.divIcon({ className: '', html: `<div class="${className}"></div>`, iconSize: [size, size] });
+
+// `panel` is the element overlaying the map, which fitted views stay clear of.
+export function createRideMap({ container, panel, onFollowChange }) {
+  const map = L.map(container, { zoomControl: false, preferCanvas: true, zoomSnap: 0.25 }).setView([39.5, -98.35], 4);
+  addControls(map);
+
+  const routeLine = L.polyline([], { color: '#2f6bff', weight: 5, opacity: 0.55 }).addTo(map);
+  const trackLine = L.polyline([], { color: '#ff4f2e', weight: 4, opacity: 0.95 }).addTo(map);
+  let rider = null;
+  let pins = [];
+  let follow = false;
+
+  function setFollow(on) {
+    follow = on;
+    if (on && rider) map.panTo(rider.getLatLng());
+    onFollowChange(on);
+  }
+
+  function fit(bounds) {
+    if (!bounds.isValid()) return;
+    map.fitBounds(bounds, {
+      paddingTopLeft: [40, 60],
+      paddingBottomRight: isPhone() ? [40, panel.offsetHeight + 24] : [panel.offsetWidth + 40, 40],
+      maxZoom: 16,
+    });
+  }
+
+  const fitLine = (line) => { if (line.getLatLngs().length) fit(line.getBounds()); };
+
+  // Any manual pan turns Follow off.
+  map.on('dragstart', () => setFollow(false));
+
+  return {
+    setTrack(coords) {
+      trackLine.setLatLngs(coords);
+    },
+
+    setRoute(coords) {
+      routeLine.setLatLngs(coords);
+      pins.forEach((p) => p.remove());
+      pins = !coords.length ? [] : [['start', coords[0]], ['finish', coords[coords.length - 1]]]
+        .map(([kind, at]) => L.marker(at, { icon: icon(`pin ${kind}`, 14), interactive: false }).addTo(map));
+    },
+
+    setRider(latlng, active) {
+      if (!latlng) { rider?.remove(); rider = null; return; }
+      rider ??= L.marker(latlng, { icon: icon('rider-dot', 18), zIndexOffset: 1000 }).addTo(map);
+      rider.setLatLng(latlng);
+      rider.getElement()?.firstChild?.classList.toggle('idle', !active);
+      if (follow) map.panTo(latlng, { animate: true });
+    },
+
+    setFollow,
+    toggleFollow: () => setFollow(!follow),
+    hasRider: () => !!rider,
+    hasRoute: () => routeLine.getLatLngs().length > 0,
+    setView: (latlng, zoom) => map.setView(latlng, zoom),
+    fitAll() {
+      const b = L.latLngBounds([]);
+      for (const line of [trackLine, routeLine]) if (line.getLatLngs().length) b.extend(line.getBounds());
+      fit(b);
+    },
+    fitRide: () => fitLine(trackLine),
+    fitRoute: () => fitLine(routeLine),
+    zoomToRider: () => { if (rider) map.setView(rider.getLatLng(), 16); },
+    fitRadius: (metres) => { if (rider) fit(rider.getLatLng().toBounds(2 * metres)); },
+  };
+}
+
+function addControls(map) {
+  // On phones the stats sheet owns the bottom, so map controls go top right.
+  const position = isPhone() ? 'topright' : 'bottomleft';
+  L.control.zoom({ position }).addTo(map);
+  // OSM requires a Referer. Send the origin only, never the ?t= token.
+  const layers = Object.fromEntries(Object.entries(BASE_LAYERS).map(([name, [url, maxZoom, attribution]]) =>
+    [name, L.tileLayer(url, { maxZoom, attribution, referrerPolicy: 'origin' })]));
+  (layers[prefs.layer] || layers.Streets).addTo(map);
+  L.control.layers(layers, null, { position }).addTo(map);
+  map.on('baselayerchange', (e) => { prefs.layer = e.name; });
+}

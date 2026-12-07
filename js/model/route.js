@@ -1,4 +1,7 @@
-// Planned-route geometry: where the rider is along it, and its turn cues.
+// The planned route: its geometry, turn cues, and where the rider is along it.
+import { MSG, toRecord } from '../data/fit.js';
+import { computeAscent } from './ride.js';
+
 const R = 6371000;
 const RAD = Math.PI / 180;
 const ON_ROUTE_M = 75;
@@ -14,7 +17,7 @@ function projectOnSegment(lat, lon, a, b) {
   return { off: Math.hypot(ax + f * dx, ay + f * dy), f };
 }
 
-export function cumulative(coords) {
+function cumulative(coords) {
   const cum = [0];
   for (let i = 1; i < coords.length; i++) {
     const [a, b] = [coords[i - 1], coords[i]];
@@ -67,7 +70,7 @@ const CUES = {
 
 // messages: course_point fields 4 = distance (cm), 5 = type, 6 = name.
 // fileTotal is the route file's own length, used to rescale onto our distances.
-export function readCues(messages, fileTotal, total) {
+function readCues(messages, fileTotal, total) {
   const scale = fileTotal ? total / fileTotal : 1;
   return messages
     .filter((m) => m.f[4] != null)
@@ -76,4 +79,26 @@ export function readCues(messages, fileTotal, total) {
       return { at: (m.f[4] / 100) * scale, icon, text: m.f[6] || label };
     })
     .sort((a, b) => a.at - b.at);
+}
+
+// Build a route from a fetched route file ({ name, ascent, messages }).
+export function buildRoute({ name, ascent, messages }, reverse) {
+  let points = messages.filter((m) => m.num === MSG.RECORD).map((m) => toRecord(m.f)).filter((r) => r.lat != null);
+  if (points.length < 2) throw new Error('route file has no track');
+  const fileTotal = points[points.length - 1].dist;
+  if (reverse) points = points.reverse();
+  const coords = points.map((p) => [p.lat, p.lon]);
+  const cum = cumulative(coords);
+  const total = cum[cum.length - 1];
+  return {
+    name,
+    coords,
+    cum,
+    total,
+    alt: points.map((p) => p.alt),
+    ascent: ascent || computeAscent(points),
+    // Cues describe the forward direction, so they'd be wrong ridden in reverse.
+    cues: reverse ? [] : readCues(messages.filter((m) => m.num === MSG.COURSE_POINT), fileTotal, total),
+    reversed: reverse,
+  };
 }
