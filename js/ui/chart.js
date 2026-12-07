@@ -66,12 +66,16 @@ function makeFrame(width, height, [t0, t1], ticks) {
   };
 }
 
-// Context shading with no axis of its own.
-function drawBackdrop(svg, f, backdrop) {
+// Heights for a backdrop that has no axis of its own.
+function silhouette(f, backdrop) {
   const [low, high] = extent(backdrop);
   // At least 60 m of range so flat routes don't look mountainous.
   const range = Math.max(high - low, 60);
-  const y = (v) => f.bottom - f.plotH * (0.05 + (0.8 * (v - low)) / range);
+  return (v) => f.bottom - f.plotH * (0.05 + (0.8 * (v - low)) / range);
+}
+
+// Context shading behind the series. y maps a backdrop value to a pixel.
+function drawBackdrop(svg, f, backdrop, y) {
   const line = backdrop.map((p) => `L${f.x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
   const d = `M${f.x(backdrop[0].t).toFixed(1)} ${f.bottom}${line}L${f.x(backdrop.at(-1).t).toFixed(1)} ${f.bottom}Z`;
   el(svg, 'path', { d, class: 'backdrop' });
@@ -95,6 +99,12 @@ function drawSeries(svg, f, points, gap) {
     return `${broken ? 'M' : 'L'}${f.x(p.t).toFixed(1)} ${f.y(p.v).toFixed(1)}`;
   }).join('');
   if (d) el(svg, 'path', { d, class: 'series' });
+}
+
+// "You are here", visible even before the line is long enough to see.
+function drawLatest(svg, f, points) {
+  const last = points.at(-1);
+  if (last) el(svg, 'circle', { cx: f.x(last.t), cy: f.y(last.v), r: 4, class: 'dot' });
 }
 
 // Crosshair and value label; returns a function that shows the reading at t.
@@ -132,21 +142,25 @@ function fitToWidth(points, width, domain) {
 }
 
 // points: [{t: x, v: number}] sorted by t. format(v) -> label with unit.
-// t is a timestamp unless domain/xLabel say otherwise. backdrop is unscaled context.
+// t is a timestamp unless domain/xLabel say otherwise. backdrop is context drawn as
+// a silhouette, or on the value axis when backdropScale converts it to axis units.
 // hoverT keeps the readout in place across live redraws.
 export function drawChart(host, points, opts) {
-  const { zero, format, hoverT, onHover, domain, gap = GAP_MS, xLabel = fmtClock, backdrop, backdropLabel } = opts;
+  const { zero, format, hoverT, onHover, domain, gap = GAP_MS, xLabel = fmtClock, backdrop, backdropLabel, backdropScale } = opts;
   host.textContent = '';
   const width = host.clientWidth, height = host.clientHeight;
   const pts = fitToWidth(points, width, domain);
   if (!domain && pts.length < 2) { host.textContent = 'Not enough data yet.'; return; }
 
-  const ticks = valueTicks(pts, zero);
+  const onAxis = backdropScale && backdrop ? backdrop.map((p) => ({ t: p.t, v: backdropScale(p.v) })) : null;
+  const ticks = valueTicks(onAxis ? pts.concat(onAxis) : pts, zero);
   const f = makeFrame(width, height, domain || [pts[0].t, pts.at(-1).t], ticks);
   const svg = el(host, 'svg', { width, height, role: 'img' });
-  if (backdrop?.length > 1) drawBackdrop(svg, f, backdrop);
+  if (onAxis?.length > 1) drawBackdrop(svg, f, onAxis, f.y);
+  else if (backdrop?.length > 1) drawBackdrop(svg, f, backdrop, silhouette(f, backdrop));
   drawAxes(svg, f, ticks, xLabel);
   drawSeries(svg, f, pts, gap);
+  if (domain) drawLatest(svg, f, pts);
 
   const show = createReadout(svg, f, pts, { partial: !!domain, format, xLabel, backdrop, backdropLabel });
   const move = (e) => {

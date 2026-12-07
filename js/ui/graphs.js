@@ -6,8 +6,8 @@ import { drawChart } from './chart.js';
 
 // Keyed by record field. `overRoute` plots along the route over its elevation.
 const GRAPHS = {
-  speed: { label: 'Speed', quantity: 'speed', zero: true },
-  alt: { label: 'Elevation', quantity: 'elevation' },
+  speed: { label: 'Speed', quantity: 'speed', zero: true, overRoute: true },
+  alt: { label: 'Elevation', quantity: 'elevation', overRoute: true },
   hr: { label: 'Heart rate', quantity: 'heartRate', overRoute: true },
   power: { label: 'Power', quantity: 'power', zero: true, overRoute: true },
   cad: { label: 'Cadence', quantity: 'cadence', zero: true },
@@ -31,7 +31,10 @@ function buildSeries(records, field, quantity, along) {
   return { points, average: count ? sum / count : null, max: count ? max : null };
 }
 
-const routeAxis = (route) => ({
+// An elevation graph shares its axis with the profile, so ridden and planned
+// heights compare directly; for other metrics the profile is only a silhouette.
+const routeAxis = (route, quantity) => ({
+  backdropScale: quantity === 'elevation' ? (v) => convert(quantity, v) : null,
   domain: [0, route.total],
   gap: 500,
   xLabel: fmtDistance,
@@ -62,7 +65,7 @@ export function createGraphs() {
       format,
       hoverT,
       onHover: (t) => { hoverT = t; },
-      ...(alongRoute && routeAxis(route)),
+      ...(alongRoute && routeAxis(route, graph.quantity)),
     });
   }
 

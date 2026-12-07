@@ -1,5 +1,5 @@
 """Browser smoke test against a synthetic ride. Needs Chrome and `pip install playwright`."""
-import base64, functools, gzip, http.server, json, math, struct, sys, threading, time
+import base64, functools, gzip, http.server, json, math, struct, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -29,7 +29,7 @@ def ride_chunk(mode):
     """800 s of riding 40% of the loop, then 100 s stopped."""
     now = int(time.time()) - FIT_EPOCH
     fields = [(253, 'I', 0x86), (0, 'i', 0x85), (1, 'i', 0x85), (2, 'H', 0x84), (3, 'B', 0x02), (5, 'I', 0x86),
-              (7, 'H', 0x84), (9, 'h', 0x83), (31, 'B', 0x02), (81, 'B', 0x02)]
+              (7, 'H', 0x84), (9, 'h', 0x83), (31, 'B', 0x02), (81, 'B', 0x02), (6, 'H', 0x84)]
     rows, dist, previous = [], 0, None
     for i in range(900):
         f = 0.4 * min(i, 800) / 800
@@ -40,7 +40,7 @@ def ride_chunk(mode):
             dist += metres(previous, (lat, lon))
         previous = (lat, lon)
         rows.append((now - 900 + i, semi(lat), semi(lon), int((altitude(f) + 500) * 5), 130 + int(20 * math.sin(i / 60)),
-                     int(dist * 100), 200 + int(60 * math.sin(i / 25)), 350, 4, 174 if i % 300 == 0 else 255))
+                     int(dist * 100), 200 + int(60 * math.sin(i / 25)), 350, 4, 174 if i % 300 == 0 else 255, 6000))
     session = [(253, 'I', 0x86), (7, 'I', 0x86), (8, 'I', 0x86), (9, 'I', 0x86)]
     data = fit([(20, fields, rows), (18, session, [(now, 900000, 900000, int(dist * 100))])])
     return base64.b64encode(gzip.compress(data)).decode()
@@ -216,6 +216,11 @@ def check(browser, base, mode, device, size):
     tip = pg.text_content('#chart-host .tip')
     assert ' W · elev ' in tip and tip.endswith(' mi'), tip
     assert text('chart-summary').startswith('Average ')
+    for metric in ['speed', 'alt', 'hr']:
+        pg.click(f'#chart-tabs button:text-is("{dict(speed="Speed", alt="Elevation", hr="Heart rate")[metric]}")')
+        assert pg.locator('#chart-host .backdrop').count() == 1, metric + ' needs the route profile'
+        assert 'route elevation' in text('chart-note')
+        pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-{mode}-{device}-{metric}.png')
     pg.click('#chart-close')
     assert not pg.is_visible('#chart-panel')
 
