@@ -102,5 +102,6 @@ button { cursor: pointer; font: inherit; }
   .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stat b { font-size: 17px; }
   .leaflet-control-attribution { font-size: 9px; }
+  .leaflet-top.leaflet-right { top: 40px; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
 }

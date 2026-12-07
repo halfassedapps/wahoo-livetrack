@@ -1,7 +1,7 @@
 import { inflate } from 'https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.esm.mjs';
 import { decodeChunk, decodeFit, toRecord, toSession, MSG } from './fit.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const WAHOO = 'https://www.wahooligan.com';
 const POLL_MS = 30000;       // page re-fetch when the live feed is quiet
 const STALE_MS = 90000;      // "no data" warning threshold
@@ -23,11 +23,6 @@ const S = {
   metric: localStorage.getItem('lt_units') === 'metric',
   faye: null,
 };
-
-// ---------- boot ----------
-const token = parseToken(new URLSearchParams(location.search).get('t') || '');
-$('version').textContent = 'v' + VERSION;
-if (token) start(token); else showLanding();
 
 function parseToken(s) {
   s = s.trim();
@@ -53,21 +48,25 @@ let map, trackLine, routeLine, rider, startPin, finishPin;
 
 function initMap() {
   map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([39.5, -98.35], 4);
-  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  // On phones the stats sheet owns the bottom, so map controls go top right.
+  const corner = isMobile() ? 'topright' : 'bottomleft';
+  L.control.zoom({ position: corner }).addTo(map);
+  // OSM requires a Referer. Send the origin only, never the ?t= token.
+  const referrerPolicy = 'origin';
 
   const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19, referrerPolicy, attribution: '&copy; OpenStreetMap contributors',
   });
   const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-    maxZoom: 17, attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap (CC-BY-SA)',
+    maxZoom: 17, referrerPolicy, attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap (CC-BY-SA)',
   });
   const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, attribution: 'Imagery &copy; Esri',
+    maxZoom: 19, referrerPolicy, attribution: 'Imagery &copy; Esri',
   });
   const layers = { Streets: streets, Topo: topo, Satellite: sat };
   const saved = layers[localStorage.getItem('lt_layer')] || streets;
   saved.addTo(map);
-  L.control.layers(layers, null, { position: 'bottomleft' }).addTo(map);
+  L.control.layers(layers, null, { position: corner }).addTo(map);
   map.on('baselayerchange', (e) => localStorage.setItem('lt_layer', e.name));
 
   routeLine = L.polyline([], { color: '#2f6bff', weight: 5, opacity: 0.55 }).addTo(map);
@@ -88,11 +87,20 @@ function centerOnRider() {
   if (rider) map.panTo(rider.getLatLng());
 }
 
+const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+
 function fitAll() {
   const b = L.latLngBounds([]);
   if (trackLine.getLatLngs().length) b.extend(trackLine.getBounds());
   if (routeLine.getLatLngs().length) b.extend(routeLine.getBounds());
-  if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: 16 });
+  if (!b.isValid()) return;
+  // Keep the ride clear of the stats panel (bottom sheet on phones, right side otherwise).
+  const panel = $('stats');
+  map.fitBounds(b, {
+    paddingTopLeft: [40, 60],
+    paddingBottomRight: isMobile() ? [40, panel.offsetHeight + 24] : [panel.offsetWidth + 40, 40],
+    maxZoom: 16,
+  });
 }
 
 // ---------- data loading ----------
@@ -193,6 +201,11 @@ async function loadRoute(id, reverse) {
     console.warn('Route load failed', e);
     S.route = null;
     banner("Planned route couldn't be loaded.", 6000);
+    setTimeout(() => {
+      if (S.routeKey !== key) return; // route changed meanwhile
+      S.routeKey = null;
+      loadRoute(id, reverse).then(render);
+    }, 60000);
   }
 }
 
@@ -374,3 +387,9 @@ function polylineLength(pts) {
   for (let i = 1; i < pts.length; i++) d += L.latLng(pts[i - 1].lat, pts[i - 1].lon).distanceTo([pts[i].lat, pts[i].lon]);
   return d;
 }
+
+// ---------- boot ----------
+// Keep this last: start() needs every const/let above it to be initialized.
+const token = parseToken(new URLSearchParams(location.search).get('t') || '');
+$('version').textContent = 'v' + VERSION;
+if (token) start(token); else showLanding();

@@ -1,4 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-07
+- Fix: viewer crashed on load and never showed a ride.
+- Fix: on phones the stats sheet covered the zoom and layer buttons.
+- Fix: "Fit all" keeps the ride clear of the stats panel.
+- Fix: map tile requests send the site origin as referrer (required by OSM).
+- Fix: a failed planned-route load retries after 60 s.
+
 ## 0.1.0 - 2026-12-07
 - First release: map with rider track, position, planned route; stats panel; follow toggle (off by default); live updates; units toggle; base map switcher.
