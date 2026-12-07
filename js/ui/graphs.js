@@ -1,91 +1,135 @@
-// The popup graph: which metrics can be plotted and how their series are built.
+// The popup graph: pick any metrics and they are drawn together.
 import { $, h, show } from '../dom.js';
-import { convert, fmtDistance, fmtElevation, formatConverted } from '../format.js';
+import { convert, fmtClock, fmtDistance, fmtElevation, formatConverted } from '../format.js';
 import { hasData } from '../model/ride.js';
 import { drawChart } from './chart.js';
 
-// Keyed by record field. `overRoute` plots along the route over its elevation.
+// Keyed by record field. Colours follow the metric, whatever else is selected.
 const GRAPHS = {
-  speed: { label: 'Speed', quantity: 'speed', zero: true, overRoute: true },
-  alt: { label: 'Elevation', quantity: 'elevation', overRoute: true },
-  hr: { label: 'Heart rate', quantity: 'heartRate', overRoute: true },
-  power: { label: 'Power', quantity: 'power', zero: true, overRoute: true },
-  cad: { label: 'Cadence', quantity: 'cadence', zero: true },
-  temp: { label: 'Temp', quantity: 'temperature' },
+  speed: { label: 'Speed', quantity: 'speed', color: '#338ced', zero: true },
+  alt: { label: 'Elevation', quantity: 'elevation', color: '#0aac23' },
+  hr: { label: 'Heart rate', quantity: 'heartRate', color: '#eb6263' },
+  power: { label: 'Power', quantity: 'power', color: '#d28e05', zero: true },
+  cad: { label: 'Cadence', quantity: 'cadence', color: '#9887ef', zero: true },
+  temp: { label: 'Temp', quantity: 'temperature', color: '#00a888' },
 };
 
-// Values are in display units so the axis ticks come out round. With `along`
-// (route distance per record) x is distance, keeping only forward progress.
-function buildSeries(records, field, quantity, along) {
+const swatch = (color) => h('i', { className: 'swatch', attrs: { style: `background:${color}` } });
+
+// Values are in display units. With `along` (route distance per record) x is
+// distance, keeping only forward progress.
+function buildSeries(records, field, along) {
+  const { quantity, color, zero } = GRAPHS[field];
   const points = [];
-  let sum = 0, count = 0, max = -Infinity, reached = -1;
+  let sum = 0, count = 0, max = -Infinity, latest = null, reached = -1;
   records.forEach((r, i) => {
     if (r[field] == null) return;
     const v = convert(quantity, r[field]);
     sum += v;
     count++;
+    latest = v;
     if (v > max) max = v;
     if (!along) points.push({ t: r.time, v });
     else if (along[i] != null && along[i] > reached) { points.push({ t: along[i], v }); reached = along[i]; }
   });
-  return { points, average: count ? sum / count : null, max: count ? max : null };
+  return { key: field, color, zero, points, latest, average: count ? sum / count : null, max: count ? max : null };
 }
 
-// An elevation graph shares its axis with the profile, so ridden and planned
-// heights compare directly; for other metrics the profile is only a silhouette.
-const routeAxis = (route, quantity) => ({
-  backdropScale: quantity === 'elevation' ? (v) => convert(quantity, v) : null,
+const routeAxis = (route) => ({
   domain: [0, route.total],
   gap: 500,
   xLabel: fmtDistance,
-  backdrop: route.cum.map((d, i) => ({ t: d, v: route.alt[i] })).filter((p) => p.v != null),
-  backdropLabel: (v) => 'elev ' + fmtElevation(v),
+  backdrop: {
+    points: route.cum.map((d, i) => ({ t: d, v: route.alt[i] })).filter((p) => p.v != null),
+    key: 'alt',
+    toAxis: (v) => convert('elevation', v),
+  },
 });
+
+// One legend entry per series: the value under the pointer (or the latest) with
+// average and max beneath. Its size doesn't change while reading, so nothing jumps.
+function legendItem(series, reading) {
+  const { label, quantity, color } = GRAPHS[series.key];
+  const format = (v) => (v == null ? '—' : formatConverted(quantity, v));
+  const value = reading ? reading.values[series.key] : series.latest;
+  return h('div', { className: 'reading', dataset: { series: series.key } }, [
+    h('label', {}, [swatch(color), label]),
+    h('b', { text: format(value) }),
+    h('span', { text: `avg ${format(series.average)} · max ${format(series.max)}` }),
+  ]);
+}
+
+function readingPlace(reading, alongRoute) {
+  if (!reading) return 'Latest values. Drag across the graph to read any point.';
+  const where = alongRoute ? fmtDistance(reading.t) : fmtClock(reading.t);
+  const routeElevation = reading.backdrop == null ? '' : ` · route elevation ${fmtElevation(reading.backdrop)}`;
+  return `At ${where}${routeElevation}`;
+}
+
+function chartNote(alongRoute, count) {
+  const notes = [];
+  if (alongRoute) notes.push('Shaded: planned route elevation.');
+  if (count > 1) notes.push('Each line is scaled to its own range.');
+  return notes.join(' ');
+}
 
 export function createGraphs() {
   let view = null;
-  let selected = null;
+  let isOpen = false;
+  const selected = new Set();
   let hoverT = null;
 
-  function render() {
-    if (!selected || !view) return;
-    const { records, route, match } = view;
-    $('chart-tabs').replaceChildren(...Object.entries(GRAPHS)
+  function renderChoices(records) {
+    $('chart-choices').replaceChildren(...Object.entries(GRAPHS)
       .filter(([field]) => hasData(records, field))
-      .map(([field, g]) => h('button', { text: g.label, attrs: { 'aria-pressed': String(field === selected) }, onclick: () => open(field) })));
-
-    const graph = GRAPHS[selected];
-    const alongRoute = graph.overRoute && match && route.alt.some((a) => a != null);
-    const { points, average, max } = buildSeries(records, selected, graph.quantity, alongRoute ? match.along : null);
-    const format = (v) => formatConverted(graph.quantity, v);
-    $('chart-summary').textContent = average == null ? 'No data yet.' : `Average ${format(average)} · Max ${format(max)}`;
-    $('chart-note').textContent = alongRoute ? `Shaded: planned route elevation. Line: ${graph.label.toLowerCase()} where ridden.` : '';
-    drawChart($('chart-host'), points, {
-      zero: graph.zero,
-      format,
-      hoverT,
-      onHover: (t) => { hoverT = t; },
-      ...(alongRoute && routeAxis(route, graph.quantity)),
-    });
+      .map(([field, g]) => h('button', {
+        attrs: { 'aria-pressed': String(selected.has(field)) },
+        onclick: () => toggle(field),
+      }, [swatch(g.color), g.label])));
   }
 
-  function setOpen(isOpen) {
-    show($('chart-panel'), isOpen);
-    $('viewer').classList.toggle('chart-open', isOpen);
+  function render() {
+    if (!isOpen || !view) return;
+    const { records, route, match } = view;
+    renderChoices(records);
+
+    const alongRoute = !!match && route.alt.some((a) => a != null);
+    const series = Object.keys(GRAPHS)
+      .filter((field) => selected.has(field) && hasData(records, field))
+      .map((field) => buildSeries(records, field, alongRoute ? match.along : null));
+    const showReading = (reading) => {
+      hoverT = reading ? reading.t : null;
+      $('chart-readings').replaceChildren(...series.map((s) => legendItem(s, reading)));
+      $('chart-at').textContent = series.length ? readingPlace(reading, alongRoute) : '';
+    };
+
+    const held = hoverT;
+    showReading(null);
+    $('chart-note').textContent = chartNote(alongRoute, series.length);
+    drawChart($('chart-host'), series, { hoverT: held, onRead: showReading, ...(alongRoute && routeAxis(route)) });
   }
 
+  function setOpen(open) {
+    isOpen = open;
+    show($('chart-panel'), open);
+    $('viewer').classList.toggle('chart-open', open);
+  }
+
+  function toggle(field) {
+    if (!selected.delete(field)) selected.add(field);
+    render();
+  }
+
+  // From a stat tile: a closed graph starts with just that one; an open one adds it.
   function open(field) {
     if (!view || !hasData(view.records, field)) return;
-    selected = field;
-    hoverT = null;
+    if (!isOpen) { selected.clear(); hoverT = null; }
+    selected.add(field);
     setOpen(true);
     render();
   }
 
-  function close() {
-    selected = null;
-    setOpen(false);
-  }
+  const close = () => setOpen(false);
 
   $('chart-close').onclick = close;
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });

@@ -58,7 +58,7 @@
       <div class="stats-body">
         <div id="tab-stats">
           <div id="stat-grid" class="grid"></div>
-          <div class="hint">Tap a stat marked ↗ for its graph</div>
+          <div class="hint">Tap a stat marked ↗ to graph it</div>
           <div id="route-row" class="route-row hidden">
             <label>Planned route</label>
             <div class="bar"><div id="route-bar"></div></div>
@@ -86,10 +86,11 @@
 
     <section id="chart-panel" class="chart-panel hidden" role="dialog" aria-label="Ride graph">
       <div class="chart-head">
-        <div id="chart-tabs" class="chart-tabs"></div>
+        <div id="chart-choices" class="chart-choices"></div>
         <button id="chart-close" class="chart-close" aria-label="Close graph">✕</button>
       </div>
-      <div id="chart-summary" class="chart-summary"></div>
+      <div id="chart-readings" class="chart-readings"></div>
+      <div id="chart-at" class="chart-at"></div>
       <div id="chart-host" class="chart-host"></div>
       <div id="chart-note" class="hint"></div>
     </section>

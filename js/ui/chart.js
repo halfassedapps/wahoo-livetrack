@@ -1,9 +1,13 @@
-// Single-series ride graph: SVG line over clock time (or route distance, with the
-// route's elevation shaded behind it) and a hover/touch readout.
-const NS = 'http://www.w3.org/2000/svg';
+// Ride chart: any number of series over clock time (or route distance, with the
+// route's elevation shaded behind). Each series is scaled to its own range; value
+// labels appear only when there is a single series, so there is never a second axis.
+// It draws only; readings under the pointer are handed back for the caller to show.
 import { fmtClock } from '../format.js';
 
+const NS = 'http://www.w3.org/2000/svg';
 const GAP_MS = 30000; // break the line across pauses and dropouts
+const MARGIN = { l: 44, r: 10, t: 8, b: 20 };
+const GRID_LINES = 4;
 
 function el(parent, tag, attrs, text) {
   const n = document.createElementNS(NS, tag);
@@ -13,8 +17,7 @@ function el(parent, tag, attrs, text) {
   return n;
 }
 
-
-// Average into at most `n` time buckets so long rides stay readable.
+// Average into at most `n` buckets so long rides stay readable.
 function downsample(points, n) {
   if (points.length <= n) return points;
   const t0 = points[0].t, width = (points[points.length - 1].t - t0) / n || 1;
@@ -38,35 +41,36 @@ function niceTicks(lo, hi, count) {
   return ticks;
 }
 
-const MARGIN = { l: 44, r: 10, t: 22, b: 20 };
-
 const extent = (points) => points.reduce(([lo, hi], p) => [Math.min(lo, p.v), Math.max(hi, p.v)], [Infinity, -Infinity]);
 
 const nearest = (points, t) => points.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), points[0]);
 
-// Value axis: padded so a flat line isn't magnified into noise.
+// Value range for one series: padded so a flat line isn't magnified into noise.
 function valueTicks(points, zero) {
   let [lo, hi] = points.length ? extent(points) : [0, 100];
   if (zero) lo = Math.min(0, lo);
   if (hi - lo < 4) { hi += 2; if (!zero) lo -= 2; }
-  return niceTicks(lo, hi, 4);
+  return niceTicks(lo, hi, GRID_LINES);
 }
 
-// Pixel geometry for one chart.
-function makeFrame(width, height, [t0, t1], ticks) {
-  const lo = ticks[0], hi = ticks[ticks.length - 1];
+// Horizontal geometry shared by every series.
+function makeFrame(width, height, [t0, t1]) {
   const plotW = width - MARGIN.l - MARGIN.r;
   const plotH = height - MARGIN.t - MARGIN.b;
   const bottom = height - MARGIN.b;
   return {
     width, height, plotW, plotH, bottom, t0, t1,
     x: (t) => MARGIN.l + (plotW * (t - t0)) / (t1 - t0),
-    y: (v) => bottom - (plotH * (v - lo)) / (hi - lo),
     timeAt: (px) => t0 + (t1 - t0) * Math.min(1, Math.max(0, (px - MARGIN.l) / plotW)),
   };
 }
 
-// Heights for a backdrop that has no axis of its own.
+function valueScale(f, ticks) {
+  const lo = ticks[0], hi = ticks[ticks.length - 1];
+  return (v) => f.bottom - (f.plotH * (v - lo)) / (hi - lo);
+}
+
+// Heights for a backdrop whose own series isn't plotted.
 function silhouette(f, backdrop) {
   const [low, high] = extent(backdrop);
   // At least 60 m of range so flat routes don't look mountainous.
@@ -74,101 +78,126 @@ function silhouette(f, backdrop) {
   return (v) => f.bottom - f.plotH * (0.05 + (0.8 * (v - low)) / range);
 }
 
-// Context shading behind the series. y maps a backdrop value to a pixel.
-function drawBackdrop(svg, f, backdrop, y) {
-  const line = backdrop.map((p) => `L${f.x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
-  const d = `M${f.x(backdrop[0].t).toFixed(1)} ${f.bottom}${line}L${f.x(backdrop.at(-1).t).toFixed(1)} ${f.bottom}Z`;
+function drawBackdrop(svg, f, points, y) {
+  const line = points.map((p) => `L${f.x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
+  const d = `M${f.x(points[0].t).toFixed(1)} ${f.bottom}${line}L${f.x(points.at(-1).t).toFixed(1)} ${f.bottom}Z`;
   el(svg, 'path', { d, class: 'backdrop' });
 }
 
-function drawAxes(svg, f, ticks, xLabel) {
-  for (const v of ticks) {
-    el(svg, 'line', { x1: MARGIN.l, x2: f.width - MARGIN.r, y1: f.y(v), y2: f.y(v), class: 'grid-line' });
-    el(svg, 'text', { x: MARGIN.l - 6, y: f.y(v) + 3, 'text-anchor': 'end' }, v.toLocaleString());
+function drawGridLine(svg, f, y) {
+  el(svg, 'line', { x1: MARGIN.l, x2: f.width - MARGIN.r, y1: y, y2: y, class: 'grid-line' });
+}
+
+// Labelled values for a lone series, otherwise plain rules.
+function drawValueGrid(svg, f, lone) {
+  if (!lone) {
+    for (let i = 0; i <= GRID_LINES; i++) drawGridLine(svg, f, MARGIN.t + (f.plotH * i) / GRID_LINES);
+    return;
   }
+  for (const v of lone.ticks) {
+    drawGridLine(svg, f, lone.y(v));
+    el(svg, 'text', { x: MARGIN.l - 6, y: lone.y(v) + 3, 'text-anchor': 'end', class: 'y-label' }, v.toLocaleString());
+  }
+}
+
+function drawTimeLabels(svg, f, xLabel) {
   for (const [share, anchor] of [[0, 'start'], [0.5, 'middle'], [1, 'end']]) {
     const t = f.t0 + (f.t1 - f.t0) * share;
     el(svg, 'text', { x: f.x(t), y: f.height - 5, 'text-anchor': anchor }, xLabel(t));
   }
 }
 
-function drawSeries(svg, f, points, gap) {
+function drawLine(svg, f, { points, y, color }, gap) {
   const widest = Math.max(gap, (3 * (f.t1 - f.t0)) / f.plotW);
   const d = points.map((p, i) => {
     const broken = i === 0 || p.t - points[i - 1].t > widest;
-    return `${broken ? 'M' : 'L'}${f.x(p.t).toFixed(1)} ${f.y(p.v).toFixed(1)}`;
+    return `${broken ? 'M' : 'L'}${f.x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`;
   }).join('');
-  if (d) el(svg, 'path', { d, class: 'series' });
+  if (d) el(svg, 'path', { d, class: 'series', stroke: color });
 }
 
-// "You are here", visible even before the line is long enough to see.
-function drawLatest(svg, f, points) {
-  const last = points.at(-1);
-  if (last) el(svg, 'circle', { cx: f.x(last.t), cy: f.y(last.v), r: 4, class: 'dot' });
-}
+const drawDot = (svg, f, series, point) =>
+  el(svg, 'circle', { cx: f.x(point.t), cy: series.y(point.v), r: 4, class: 'dot', fill: series.color });
 
-// Crosshair and value label; returns a function that shows the reading at t.
-function createReadout(svg, f, points, { partial, format, xLabel, backdrop, backdropLabel }) {
+// Crosshair; returns a function giving each series' value at t.
+function createReadout(svg, f, plotted, { partial, backdrop }) {
   const cross = el(svg, 'line', { y1: MARGIN.t, y2: f.bottom, class: 'cross', visibility: 'hidden' });
-  const dot = el(svg, 'circle', { r: 4, class: 'dot', visibility: 'hidden' });
-  const tip = el(svg, 'text', { y: 12, class: 'tip' });
+  const marks = el(svg, 'g', {});
+  // When a series covers only part of the axis, far from it there is no value.
+  const reach = (f.t1 - f.t0) * 0.02;
+  const valueAt = (points, t) => {
+    const p = points.length ? nearest(points, t) : null;
+    return p && !(partial && Math.abs(p.t - t) > reach) ? p : null;
+  };
   return (t) => {
-    // When the series covers only part of the axis, far from it there is no value.
-    let best = points.length ? nearest(points, t) : null;
-    if (best && partial && Math.abs(best.t - t) > (f.t1 - f.t0) * 0.02) best = null;
-    const at = best ? best.t : t;
-    const parts = best ? [format(best.v)] : [];
-    if (backdrop?.length) parts.push(backdropLabel(nearest(backdrop, at).v));
-    const px = f.x(at);
-    cross.setAttribute('x1', px);
-    cross.setAttribute('x2', px);
+    cross.setAttribute('x1', f.x(t));
+    cross.setAttribute('x2', f.x(t));
     cross.setAttribute('visibility', 'visible');
-    if (best) {
-      dot.setAttribute('cx', px);
-      dot.setAttribute('cy', f.y(best.v));
+    marks.textContent = '';
+    const values = {};
+    for (const series of plotted) {
+      const p = valueAt(series.points, t);
+      values[series.key] = p ? p.v : null;
+      if (p) drawDot(marks, f, series, p);
     }
-    dot.setAttribute('visibility', best ? 'visible' : 'hidden');
-    tip.textContent = `${parts.join(' · ')} at ${xLabel(at)}`;
-    tip.setAttribute('x', px);
-    tip.setAttribute('text-anchor', px < f.width / 3 ? 'start' : px > (2 * f.width) / 3 ? 'end' : 'middle');
+    return { t, values, backdrop: backdrop?.length ? nearest(backdrop, t).v : null };
   };
 }
 
-// Thin the series to about one point per 1.5 px of the width it actually covers.
+// Thin a series to about one point per 1.5 px of the width it actually covers.
 function fitToWidth(points, width, domain) {
   const share = domain && points.length > 1 ? (points.at(-1).t - points[0].t) / (domain[1] - domain[0]) : 1;
   const plotW = width - MARGIN.l - MARGIN.r;
   return downsample(points, Math.max(2, Math.floor((plotW * share) / 1.5)));
 }
 
-// points: [{t: x, v: number}] sorted by t. format(v) -> label with unit.
-// t is a timestamp unless domain/xLabel say otherwise. backdrop is context drawn as
-// a silhouette, or on the value axis when backdropScale converts it to axis units.
-// hoverT keeps the readout in place across live redraws.
-export function drawChart(host, points, opts) {
-  const { zero, format, hoverT, onHover, domain, gap = GAP_MS, xLabel = fmtClock, backdrop, backdropLabel, backdropScale } = opts;
+function timeExtent(series) {
+  const times = series.flatMap((s) => (s.points.length ? [s.points[0].t, s.points.at(-1).t] : []));
+  const range = [Math.min(...times), Math.max(...times)];
+  return times.length && range[1] > range[0] ? range : null;
+}
+
+// series: [{ key, color, zero, points: [{t, v}] sorted by t }]
+// backdrop: { points, key, toAxis } is shaded context. If the series named `key` is
+// plotted, the two share its scale (toAxis converts backdrop values to its units).
+// t is a timestamp unless domain/xLabel say otherwise. onRead(reading | null).
+export function drawChart(host, series, opts) {
+  const { domain, gap = GAP_MS, xLabel = fmtClock, backdrop, hoverT, onRead } = opts;
   host.textContent = '';
   const width = host.clientWidth, height = host.clientHeight;
-  const pts = fitToWidth(points, width, domain);
-  if (!domain && pts.length < 2) { host.textContent = 'Not enough data yet.'; return; }
+  const fitted = series.map((s) => ({ ...s, points: fitToWidth(s.points, width, domain) }));
+  const span = domain || timeExtent(fitted);
+  if (!span) { host.textContent = series.length ? 'Not enough data yet.' : 'Choose something to graph.'; return; }
 
-  const onAxis = backdropScale && backdrop ? backdrop.map((p) => ({ t: p.t, v: backdropScale(p.v) })) : null;
-  const ticks = valueTicks(onAxis ? pts.concat(onAxis) : pts, zero);
-  const f = makeFrame(width, height, domain || [pts[0].t, pts.at(-1).t], ticks);
+  const f = makeFrame(width, height, span);
+  const shared = backdrop && fitted.find((s) => s.key === backdrop.key);
+  const onAxis = shared ? backdrop.points.map((p) => ({ t: p.t, v: backdrop.toAxis(p.v) })) : null;
+  const plotted = fitted.map((s) => {
+    const ticks = valueTicks(s === shared ? s.points.concat(onAxis) : s.points, s.zero);
+    return { ...s, ticks, y: valueScale(f, ticks) };
+  });
+
   const svg = el(host, 'svg', { width, height, role: 'img' });
-  if (onAxis?.length > 1) drawBackdrop(svg, f, onAxis, f.y);
-  else if (backdrop?.length > 1) drawBackdrop(svg, f, backdrop, silhouette(f, backdrop));
-  drawAxes(svg, f, ticks, xLabel);
-  drawSeries(svg, f, pts, gap);
-  if (domain) drawLatest(svg, f, pts);
+  if (backdrop?.points.length > 1) {
+    const sharedScale = shared && plotted.find((s) => s.key === backdrop.key).y;
+    drawBackdrop(svg, f, onAxis || backdrop.points, sharedScale || silhouette(f, backdrop.points));
+  }
+  drawValueGrid(svg, f, plotted.length === 1 ? plotted[0] : null);
+  drawTimeLabels(svg, f, xLabel);
+  for (const s of plotted) drawLine(svg, f, s, gap);
+  // "You are here", visible even before a line is long enough to see.
+  if (domain) for (const s of plotted) if (s.points.length) drawDot(svg, f, s, s.points.at(-1));
 
-  const show = createReadout(svg, f, pts, { partial: !!domain, format, xLabel, backdrop, backdropLabel });
-  const move = (e) => {
-    const t = f.timeAt(e.clientX - svg.getBoundingClientRect().left);
-    show(t);
-    onHover(t);
-  };
+  const read = createReadout(svg, f, plotted, { partial: !!domain, backdrop: backdrop?.points });
+  const move = (e) => onRead(read(f.timeAt(e.clientX - svg.getBoundingClientRect().left)));
   svg.addEventListener('pointerdown', move);
   svg.addEventListener('pointermove', move);
-  if (hoverT != null && hoverT >= f.t0 && hoverT <= f.t1) show(hoverT);
+  // A finger lifting keeps its reading; a mouse leaving goes back to the latest.
+  svg.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    svg.querySelector('.cross').setAttribute('visibility', 'hidden');
+    svg.querySelector('g').textContent = '';
+    onRead(null);
+  });
+  if (hoverT != null && hoverT >= f.t0 && hoverT <= f.t1) onRead(read(hoverT));
 }

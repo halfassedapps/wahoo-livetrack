@@ -211,16 +211,26 @@ def check(browser, base, mode, device, size):
 
     pg.click('[data-tab=stats]')
     pg.click('[data-metric=power]')
+    series = lambda: pg.locator('#chart-host path.series').count()
+    value = lambda key: pg.inner_text(f'#chart-readings [data-series={key}] b')
+    choose = lambda label: pg.click(f'#chart-choices button:has-text("{label}")')
+    assert series() == 1 and pg.locator('#chart-host .y-label').count() > 2, 'one series has a labelled axis'
+    assert pg.locator('#chart-host .backdrop').count() == 1
+    for label in ['Speed', 'Elevation', 'Heart rate']:
+        choose(label)
+    assert series() == 4 and pg.locator('#chart-host .y-label').count() == 0, 'no shared axis for mixed units'
+    assert 'its own range' in text('chart-note')
+    assert value('power').endswith(' W') and value('hr').endswith(' bpm') and value('speed').endswith(' mph')
     box = pg.locator('#chart-host svg').bounding_box()
     pg.mouse.move(box['x'] + box['width'] * 0.2, box['y'] + box['height'] / 2)
-    tip = pg.text_content('#chart-host .tip')
-    assert ' W · elev ' in tip and tip.endswith(' mi'), tip
-    assert text('chart-summary').startswith('Average ')
-    for metric in ['speed', 'alt', 'hr']:
-        pg.click(f'#chart-tabs button:text-is("{dict(speed="Speed", alt="Elevation", hr="Heart rate")[metric]}")')
-        assert pg.locator('#chart-host .backdrop').count() == 1, metric + ' needs the route profile'
-        assert 'route elevation' in text('chart-note')
-        pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-{mode}-{device}-{metric}.png')
+    assert text('chart-at').startswith('At ') and 'route elevation' in text('chart-at'), text('chart-at')
+    assert value('alt').endswith(' ft')
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-{mode}-{device}-chart.png')
+    for label in ['Speed', 'Elevation', 'Heart rate', 'Power']:
+        choose(label)
+    assert series() == 0 and pg.locator('#chart-readings .reading').count() == 0
+    pg.click('[data-metric=hr]') if device == 'desktop' else choose('Heart rate')
+    assert series() == 1
     pg.click('#chart-close')
     assert not pg.is_visible('#chart-panel')
 

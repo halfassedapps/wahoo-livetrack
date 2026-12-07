@@ -2,7 +2,8 @@
 
 ## 0.4.0 - 2026-12-07
 - Removed the "Fit all" button; it is now "Extent" in the Zoom menu (ride and route), replacing "Whole route".
-- Speed and elevation graphs also run along the planned route over its elevation profile (as heart rate and power already did), with a dot at your latest position.
+- One combined graph: toggle speed, elevation, heart rate, power, cadence and temp on and off. With one selected the axis is numbered; with several, each line is scaled to its own range and values show above.
+- With a planned route, the graph runs along route distance over its elevation profile, with a dot at your latest position.
 
 ## 0.3.0 - 2026-12-07
 - Show the planned route's name under the rider's name.
