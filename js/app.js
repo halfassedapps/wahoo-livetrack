@@ -11,7 +11,7 @@ import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 const hasPosition = (r) => r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0);
 

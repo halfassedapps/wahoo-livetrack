@@ -6,10 +6,10 @@
   <meta name="referrer" content="no-referrer">
   <title>LiveTrack Viewer</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/map.css">
-  <link rel="stylesheet" href="css/panel.css">
-  <link rel="stylesheet" href="css/chart.css">
+  <link rel="stylesheet" href="css/base.css?v=0.4.1">
+  <link rel="stylesheet" href="css/map.css?v=0.4.1">
+  <link rel="stylesheet" href="css/panel.css?v=0.4.1">
+  <link rel="stylesheet" href="css/chart.css?v=0.4.1">
 </head>
 <body>
   <!-- Landing: paste a link -->
@@ -98,8 +98,59 @@
     <div id="banner" class="banner hidden"></div>
   </section>
 
+  <!-- Outside the viewer, which stays hidden if the app never starts. -->
+  <button id="stuck" class="banner stuck hidden">This is taking too long. Tap to reload.</button>
+
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/faye@1.4.0/client/faye-browser-min.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <!-- Inline on purpose: it has to work when the app's own files fail to load. -->
+  <script>
+    (function () {
+      var badge = document.getElementById('state-badge');
+      var stuck = document.getElementById('stuck');
+      function check() {
+        var waiting = badge.textContent === 'Loading' && document.getElementById('banner').classList.contains('hidden');
+        stuck.classList.toggle('hidden', !waiting);
+      }
+      // A new address makes the browser fetch the page again instead of reusing it.
+      stuck.onclick = function () {
+        var url = new URL(location.href);
+        url.searchParams.set('r', Date.now());
+        location.replace(url);
+      };
+      if (!new URLSearchParams(location.search).get('t')) return;
+      new MutationObserver(function () { if (badge.textContent !== 'Loading') stuck.classList.add('hidden'); })
+        .observe(badge, { childList: true });
+      window.addEventListener('error', function () { setTimeout(check, 500); }, true);
+      setTimeout(check, 15000);
+    })();
+  </script>
+  <script type="importmap">
+{
+  "imports": {
+    "./js/app.js": "./js/app.js?v=0.4.1",
+    "./js/data/fit.js": "./js/data/fit.js?v=0.4.1",
+    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.4.1",
+    "./js/dom.js": "./js/dom.js?v=0.4.1",
+    "./js/format.js": "./js/format.js?v=0.4.1",
+    "./js/model/ride.js": "./js/model/ride.js?v=0.4.1",
+    "./js/model/route-store.js": "./js/model/route-store.js?v=0.4.1",
+    "./js/model/route.js": "./js/model/route.js?v=0.4.1",
+    "./js/model/states.js": "./js/model/states.js?v=0.4.1",
+    "./js/prefs.js": "./js/prefs.js?v=0.4.1",
+    "./js/session.js": "./js/session.js?v=0.4.1",
+    "./js/ui/chart.js": "./js/ui/chart.js?v=0.4.1",
+    "./js/ui/cues.js": "./js/ui/cues.js?v=0.4.1",
+    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.4.1",
+    "./js/ui/header.js": "./js/ui/header.js?v=0.4.1",
+    "./js/ui/landing.js": "./js/ui/landing.js?v=0.4.1",
+    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.4.1",
+    "./js/ui/map.js": "./js/ui/map.js?v=0.4.1",
+    "./js/ui/panel.js": "./js/ui/panel.js?v=0.4.1",
+    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.4.1"
+  }
+}
+  </script>
+  <script type="module" src="js/app.js?v=0.4.1"></script>
 </body>
 </html>

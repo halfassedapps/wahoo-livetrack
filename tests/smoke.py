@@ -173,6 +173,33 @@ def check_feed(browser, base):
     print('ok live feed')
 
 
+def check_stamped():
+    sys.path.insert(0, APP + '/tools')
+    from stamp import stamped
+    html = Path(APP, 'index.html').read_text()
+    assert html == stamped(html), 'run python3 tools/stamp.py'
+    print('ok version stamps')
+
+
+def check_stuck_start(browser, base):
+    pg = browser.new_page()
+    broken = []
+    # The mismatch seen after a release: a script the page needs isn't usable.
+    pg.route('**/js/ui/panel.js*', lambda r: r.fulfill(content_type='application/javascript', body='export const x = 1;')
+             if not broken else r.continue_())
+    handler = mock_wahoo('normal')
+    pg.route('https://www.wahooligan.com/**', handler)
+    pg.route('https://cdn.wahooligan.com/**', handler)
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#stuck:not(.hidden)', timeout=8000)
+    broken.append('fixed')
+    pg.click('#stuck')
+    pg.wait_for_selector('#state-badge.live')
+    assert not pg.is_visible('#stuck') and 't=t_testtoken' in pg.url
+    pg.close()
+    print('ok stuck start recovers')
+
+
 def check(browser, base, mode, device, size):
     pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
     errors = []
@@ -252,6 +279,7 @@ def check(browser, base, mode, device, size):
     pg.select_option('#units', 'metric')
     assert text('s-dist').endswith(' km') and text('s-alt').endswith(' m')
     assert not errors, errors
+    assert not pg.is_visible('#stuck')
     pg.close()
     print('ok', mode, device)
 
@@ -262,9 +290,11 @@ def main():
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{server.server_address[1]}/'
+    check_stamped()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome')
         check_ended(browser, base)
+        check_stuck_start(browser, base)
         check_route_kept_after_end(browser, base)
         check_feed(browser, base)
         for mode in ['normal', 'paused', 'off', 'reverse']:

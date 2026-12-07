@@ -35,7 +35,8 @@ knows Wahoo's URLs and payload shape. To add a figure to the panel, add a line t
 `js/ui/tiles.js`; to make it graphable, add one to `GRAPHS` in `js/ui/graphs.js`.
 
 ## Run and test
-No build step. `python3 -m http.server`, then open `http://localhost:8000/?t=<token>`.
+No build step, but after changing `VERSION` or adding a file run `python3 tools/stamp.py`
+(the smoke test fails if you forget). `python3 -m http.server`, then open `http://localhost:8000/?t=<token>`.
 
 The smoke test drives the page in Chrome against a made-up ride (no real link needed):
 

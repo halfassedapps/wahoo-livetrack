@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1 - 2026-12-07
+- Fix: just after an update the viewer could hang on "Loading". Files are now stamped with the version, and a stalled start offers a tap-to-reload button.
+
 ## 0.4.0 - 2026-12-07
 - Removed the "Fit all" button; it is now "Extent" in the Zoom menu (ride and route), replacing "Whole route".
 - One combined graph: toggle speed, elevation, heart rate, power, cadence and temp on and off. With one selected the axis is numbered; with several, each line is scaled to its own range and values show above.
