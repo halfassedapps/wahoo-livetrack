@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>LiveTrack Viewer</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Landing: paste a link -->
+  <section id="landing" class="landing hidden">
+    <div class="card">
+      <h1>LiveTrack Viewer</h1>
+      <p>Paste a Wahoo LiveTrack link from the invite email.</p>
+      <form id="link-form">
+        <input id="link-input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="https://www.wahooligan.com/users/live/t_...">
+        <button type="submit">View</button>
+      </form>
+      <p id="landing-error" class="error hidden"></p>
+    </div>
+  </section>
+
+  <!-- Viewer -->
+  <section id="viewer" class="viewer hidden">
+    <header class="topbar">
+      <div class="who">
+        <span id="rider-name">Rider</span>
+        <span id="state-badge" class="badge">Loading</span>
+      </div>
+      <div class="updated" id="updated">—</div>
+    </header>
+
+    <div id="map"></div>
+
+    <div class="map-tools">
+      <button id="btn-follow" class="tool" aria-pressed="false" title="Keep the rider in view as they move">Follow: off</button>
+      <button id="btn-rider" class="tool" title="Center on rider once">Rider</button>
+      <button id="btn-fit" class="tool" title="Show the whole ride and route">Fit all</button>
+    </div>
+
+    <aside id="stats" class="stats">
+      <button id="stats-toggle" class="stats-toggle" aria-expanded="true">Stats</button>
+      <div class="stats-body">
+        <div class="grid">
+          <div class="stat"><label>Distance</label><b id="s-dist">—</b></div>
+          <div class="stat"><label>Moving time</label><b id="s-time">—</b></div>
+          <div class="stat"><label>Speed</label><b id="s-speed">—</b></div>
+          <div class="stat"><label>Avg speed</label><b id="s-avg">—</b></div>
+          <div class="stat"><label>Elevation</label><b id="s-alt">—</b></div>
+          <div class="stat"><label>Climbed</label><b id="s-asc">—</b></div>
+          <div class="stat"><label>Heart rate</label><b id="s-hr">—</b></div>
+          <div class="stat"><label>Power</label><b id="s-pwr">—</b></div>
+          <div class="stat"><label>Cadence</label><b id="s-cad">—</b></div>
+          <div class="stat"><label>Temp</label><b id="s-temp">—</b></div>
+        </div>
+        <div id="route-row" class="route-row hidden">
+          <label>Planned route</label>
+          <div class="bar"><div id="route-bar"></div></div>
+          <span id="route-text">—</span>
+        </div>
+        <div class="foot">
+          <select id="units">
+            <option value="imperial">mi / ft / °F</option>
+            <option value="metric">km / m / °C</option>
+          </select>
+          <a href="./" id="change-link">Other link</a>
+          <span class="ver" id="version"></span>
+        </div>
+      </div>
+    </aside>
+
+    <div id="banner" class="banner hidden"></div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/faye@1.4.0/client/faye-browser-min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
