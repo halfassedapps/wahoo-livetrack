@@ -8,11 +8,12 @@ import { createSession } from './session.js';
 import { createGraphs } from './ui/graphs.js';
 import { createHeader } from './ui/header.js';
 import { showLanding } from './ui/landing.js';
+import { wireLogo } from './ui/logo.js';
 import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 
 // All the on-screen components, updated together from one session snapshot.
 function createScreen() {
@@ -21,6 +22,7 @@ function createScreen() {
   const panel = createPanel({ onGraph: graphs.open });
   const map = createRideMap({ container: 'map', panel: $('stats'), onFollowChange: showFollow });
   wireMapControls(map);
+  wireLogo();
 
   return {
     header,

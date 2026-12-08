@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 - 2026-12-08
+- Bike icon beside the rider's name; hover or tap it for the full badge.
+- Fix: on narrow phones the header could run under the map buttons.
+
 ## 0.6.0 - 2026-12-08
 - Road-bike favicon and iPhone home-screen icon.
 - "LiveTrack, powered by Half Assed Apps" badge on the landing page, with SVG and PNG copies for email.

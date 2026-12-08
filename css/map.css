@@ -2,11 +2,16 @@
 .viewer { position: fixed; inset: 0; }
 #map { position: absolute; inset: 0; z-index: 0; }
 .topbar {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 500;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 550; /* above the map buttons, for the logo popup */
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px;
   padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
   background: linear-gradient(to bottom, rgba(15,17,21,.9), rgba(15,17,21,0));
   pointer-events: none;
+}
+.logo { flex: none; padding: 0; border: 0; background: none; line-height: 0; pointer-events: auto; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.logo-popup {
+  position: absolute; left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 36px);
+  width: 280px; max-width: calc(100% - 24px); height: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5));
 }
 .who { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; text-shadow: 0 1px 3px #000; }
 .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--active); color: #fff; text-shadow: none; }
@@ -19,11 +24,10 @@
   flex-basis: 100%; font-size: 13px; text-shadow: 0 1px 3px #000;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.has-route .map-tools { top: 76px; }
 .has-route .topbar { background: linear-gradient(to bottom, rgba(15,17,21,.95) 55%, rgba(15,17,21,0)); padding-bottom: 16px; }
 
 .map-tools {
-  position: absolute; z-index: 500; left: 12px; top: 56px;
+  position: absolute; z-index: 500; left: 12px; top: var(--header-height, 56px);
   display: flex; flex-direction: column; gap: 6px;
 }
 .tool {
@@ -64,9 +68,7 @@
 
 @media (max-width: 700px) {
   .leaflet-control-attribution { font-size: 9px; }
-  .leaflet-top.leaflet-right { top: 40px; }
-  .has-route .leaflet-top.leaflet-right { top: 64px; }
+  .leaflet-top.leaflet-right { top: calc(var(--header-height, 56px) - 10px); } /* Leaflet adds its own 10px */
   .route-name { white-space: normal; }
-  .has-route .map-tools, .has-route .leaflet-top.leaflet-right { margin-top: 12px; }
   .leaflet-bottom.leaflet-right { bottom: 0; }
 }

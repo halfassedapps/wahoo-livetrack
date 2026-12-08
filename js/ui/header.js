@@ -5,8 +5,17 @@ import { describeState } from '../model/states.js';
 
 const STALE_MS = 90000;
 
+// The header can wrap to several lines, so map controls are placed under whatever height it has.
+function trackHeaderHeight() {
+  const bar = document.querySelector('.topbar');
+  new ResizeObserver(() => {
+    if (bar.offsetHeight) $('viewer').style.setProperty('--header-height', `${bar.offsetHeight + 4}px`);
+  }).observe(bar);
+}
+
 export function createHeader() {
   let bannerTimer;
+  trackHeaderHeight();
   return {
     update({ riderName, state, route }) {
       const { label, badge, over } = describeState(state);

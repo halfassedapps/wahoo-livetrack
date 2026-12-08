@@ -296,6 +296,17 @@ def check(browser, base, mode, device, size):
 
     pg.select_option('#units', 'metric')
     assert text('s-dist').endswith(' km') and text('s-alt').endswith(' m')
+    assert not pg.is_visible('#logo-popup')
+    pg.click('#logo-button')
+    assert pg.is_visible('#logo-popup')
+    pg.mouse.click(size[0] / 2, 300)
+    assert not pg.is_visible('#logo-popup'), 'tapping elsewhere closes the badge'
+    for width in [320, size[0]]:
+        pg.set_viewport_size({'width': width, 'height': size[1]})
+        pg.wait_for_timeout(200)
+        gap = pg.evaluate('''() => document.getElementById('btn-follow').getBoundingClientRect().top
+                                  - document.querySelector('.topbar').getBoundingClientRect().bottom''')
+        assert gap >= 0, f'header overlaps the map buttons at {width}px by {-gap}'
     assert not errors, errors
     assert not pg.is_visible('#stuck')
     pg.close()
