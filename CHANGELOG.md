@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2 - 2026-12-08
+- Renamed "Other link" to "Enter new ride link".
+
 ## 0.5.1 - 2026-12-08
 - Smaller rider marker with drawn bicycle and coffee cup icons, centred the same in every browser.
 - Removed the "Show graphs" button; tap an outlined stat to open the graph.
