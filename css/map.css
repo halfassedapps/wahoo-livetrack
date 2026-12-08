@@ -51,9 +51,9 @@
 /* Rider marker */
 .rider {
   width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2px solid var(--accent);
-  display: grid; place-items: center; font-size: 16px; line-height: 1;
+  display: grid; place-items: center;
 }
-.rider.riding > span { transform: translateY(-1.5px); } /* the bicycle glyph sits low in its box */
+.rider svg { display: block; width: 20px; height: 20px; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .rider.riding { animation: pulse 2s infinite; }
 .rider.resting { border-color: var(--warn); }
 .rider-dot { width: 18px; height: 18px; border-radius: 50%; background: #888; border: 3px solid #fff; }

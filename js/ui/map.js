@@ -1,6 +1,7 @@
 // The Leaflet map. It never moves on its own unless Follow is on.
 import { isPhone } from '../dom.js';
 import { prefs } from '../prefs.js';
+import { BIKE, COFFEE } from './rider-icons.js';
 
 const OSM = '&copy; OpenStreetMap contributors';
 const BASE_LAYERS = {
@@ -14,8 +15,8 @@ const icon = (className, size, content = '') =>
 
 // Rider marker for each activity.
 const RIDER_ICONS = {
-  riding: () => icon('rider riding', 28, '<span>🚲</span>'),
-  resting: () => icon('rider resting', 28, '☕'),
+  riding: () => icon('rider riding', 28, BIKE),
+  resting: () => icon('rider resting', 28, COFFEE),
   off: () => icon('rider-dot', 18),
 };
 

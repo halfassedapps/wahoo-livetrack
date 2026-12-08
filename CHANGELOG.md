@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.5.1 - 2026-12-08
+- Smaller rider marker with drawn bicycle and coffee cup icons, centred the same in every browser.
+- Removed the "Show graphs" button; tap an outlined stat to open the graph.
+
 ## 0.5.0 - 2026-12-08
 - Landing page explains that a link or the ID alone works, with examples.
-- Graphs are easier to find: stats you can graph are outlined with a chart mark (tap one to open its graph).
+- Graphs are easier to find: stats you can graph are outlined with a chart mark.
 - The rider marker is a bicycle while riding and a coffee cup when paused or stopped for 3 minutes.
 
 ## 0.4.1 - 2026-12-07
