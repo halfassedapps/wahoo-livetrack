@@ -9,7 +9,15 @@ const BASE_LAYERS = {
   Satellite: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 19, 'Imagery &copy; Esri'],
 };
 
-const icon = (className, size) => L.divIcon({ className: '', html: `<div class="${className}"></div>`, iconSize: [size, size] });
+const icon = (className, size, content = '') =>
+  L.divIcon({ className: '', html: `<div class="${className}">${content}</div>`, iconSize: [size, size] });
+
+// Rider marker for each activity.
+const RIDER_ICONS = {
+  riding: () => icon('rider riding', 34, '🚲'),
+  resting: () => icon('rider resting', 34, '☕'),
+  off: () => icon('rider-dot', 18),
+};
 
 // `panel` is the element overlaying the map, which fitted views stay clear of.
 export function createRideMap({ container, panel, onFollowChange }) {
@@ -19,6 +27,7 @@ export function createRideMap({ container, panel, onFollowChange }) {
   const routeLine = L.polyline([], { color: '#2f6bff', weight: 5, opacity: 0.55 }).addTo(map);
   const trackLine = L.polyline([], { color: '#ff4f2e', weight: 4, opacity: 0.95 }).addTo(map);
   let rider = null;
+  let riderLooks = null;
   let pins = [];
   let follow = false;
 
@@ -54,11 +63,12 @@ export function createRideMap({ container, panel, onFollowChange }) {
         .map(([kind, at]) => L.marker(at, { icon: icon(`pin ${kind}`, 14), interactive: false }).addTo(map));
     },
 
-    setRider(latlng, active) {
-      if (!latlng) { rider?.remove(); rider = null; return; }
-      rider ??= L.marker(latlng, { icon: icon('rider-dot', 18), zIndexOffset: 1000 }).addTo(map);
+    setRider(latlng, activity) {
+      if (!latlng) { rider?.remove(); rider = null; riderLooks = null; return; }
+      rider ??= L.marker(latlng, { zIndexOffset: 1000, icon: RIDER_ICONS.off() }).addTo(map);
       rider.setLatLng(latlng);
-      rider.getElement()?.firstChild?.classList.toggle('idle', !active);
+      // Swapping the icon rebuilds it, so only do that when the activity changes.
+      if (activity !== riderLooks) { riderLooks = activity; rider.setIcon(RIDER_ICONS[activity]()); }
       if (follow) map.panTo(latlng, { animate: true });
     },
 

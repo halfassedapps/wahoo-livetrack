@@ -32,8 +32,17 @@
 .foot a { color: var(--muted); }
 .ver { margin-left: auto; color: var(--muted); }
 
-.stat.graphable { cursor: pointer; }
-.stat.graphable label::after { content: " ↗"; color: var(--accent); }
+/* Stats that can be graphed look like buttons and carry a small chart mark. */
+.stat { padding: 4px 6px; border: 1px solid transparent; border-radius: 8px; }
+.stat.graphable { position: relative; cursor: pointer; background: rgba(255,255,255,.06); border-color: #4a5160; }
+.stat.graphable:hover, .stat.graphable:focus-visible { border-color: var(--accent); }
+.stat.graphable::after {
+  content: ""; position: absolute; top: 6px; right: 6px; width: 13px; height: 13px; background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 13l4-6 3 3 6-8' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 13l4-6 3 3 6-8' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.graphs-button { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; }
+.graphs-button:disabled { background: var(--active); color: var(--muted); cursor: default; }
 
 @media (max-width: 700px) {
   .stats { left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; }
@@ -44,5 +53,12 @@
   .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stat b { font-size: 17px; }
   .cue-list { max-height: 110px; }
+  /* Keep the sheet short so the map stays visible. */
+  .grid { gap: 4px; }
+  .stat { padding: 2px 5px; }
+  .graphs-hint { display: none; }
+  .graphs-button { margin-top: 6px; padding: 7px; }
+  .route-row { margin-top: 8px; }
+  .foot { margin-top: 8px; }
   .chart-open .stats { visibility: hidden; }
 }

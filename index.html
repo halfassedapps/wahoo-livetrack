@@ -6,23 +6,30 @@
   <meta name="referrer" content="no-referrer">
   <title>LiveTrack Viewer</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/base.css?v=0.4.1">
-  <link rel="stylesheet" href="css/map.css?v=0.4.1">
-  <link rel="stylesheet" href="css/panel.css?v=0.4.1">
-  <link rel="stylesheet" href="css/chart.css?v=0.4.1">
+  <link rel="stylesheet" href="css/base.css?v=0.5.0">
+  <link rel="stylesheet" href="css/map.css?v=0.5.0">
+  <link rel="stylesheet" href="css/panel.css?v=0.5.0">
+  <link rel="stylesheet" href="css/chart.css?v=0.5.0">
 </head>
 <body>
   <!-- Landing: paste a link -->
   <section id="landing" class="landing hidden">
     <div class="card">
       <h1>LiveTrack Viewer</h1>
-      <p>Paste a Wahoo LiveTrack link from the invite email.</p>
+      <p>Paste a Wahoo LiveTrack link, or just its ID.</p>
       <form id="link-form">
         <input id="link-input" type="text" autocomplete="off" spellcheck="false"
-               placeholder="https://www.wahooligan.com/users/live/t_...">
+               placeholder="LiveTrack link or ID" aria-describedby="link-help">
         <button type="submit">View</button>
       </form>
       <p id="landing-error" class="error hidden"></p>
+      <dl id="link-help" class="examples">
+        <dt>Full link</dt>
+        <dd>https://www.wahooligan.com/users/live/t_AbC123dEf456gHi789</dd>
+        <dt>ID only</dt>
+        <dd>t_AbC123dEf456gHi789</dd>
+      </dl>
+      <p class="hint">From the invite email: open its link first, then copy the address of the page it lands on.</p>
     </div>
   </section>
 
@@ -58,7 +65,8 @@
       <div class="stats-body">
         <div id="tab-stats">
           <div id="stat-grid" class="grid"></div>
-          <div class="hint">Tap a stat marked ↗ to graph it</div>
+          <button id="btn-graphs" class="graphs-button">Show graphs</button>
+          <div class="hint graphs-hint">Or tap any outlined stat</div>
           <div id="route-row" class="route-row hidden">
             <label>Planned route</label>
             <div class="bar"><div id="route-bar"></div></div>
@@ -128,29 +136,31 @@
   <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=0.4.1",
-    "./js/data/fit.js": "./js/data/fit.js?v=0.4.1",
-    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.4.1",
-    "./js/dom.js": "./js/dom.js?v=0.4.1",
-    "./js/format.js": "./js/format.js?v=0.4.1",
-    "./js/model/ride.js": "./js/model/ride.js?v=0.4.1",
-    "./js/model/route-store.js": "./js/model/route-store.js?v=0.4.1",
-    "./js/model/route.js": "./js/model/route.js?v=0.4.1",
-    "./js/model/states.js": "./js/model/states.js?v=0.4.1",
-    "./js/prefs.js": "./js/prefs.js?v=0.4.1",
-    "./js/session.js": "./js/session.js?v=0.4.1",
-    "./js/ui/chart.js": "./js/ui/chart.js?v=0.4.1",
-    "./js/ui/cues.js": "./js/ui/cues.js?v=0.4.1",
-    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.4.1",
-    "./js/ui/header.js": "./js/ui/header.js?v=0.4.1",
-    "./js/ui/landing.js": "./js/ui/landing.js?v=0.4.1",
-    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.4.1",
-    "./js/ui/map.js": "./js/ui/map.js?v=0.4.1",
-    "./js/ui/panel.js": "./js/ui/panel.js?v=0.4.1",
-    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.4.1"
+    "./js/app.js": "./js/app.js?v=0.5.0",
+    "./js/data/fit.js": "./js/data/fit.js?v=0.5.0",
+    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.5.0",
+    "./js/dom.js": "./js/dom.js?v=0.5.0",
+    "./js/format.js": "./js/format.js?v=0.5.0",
+    "./js/model/geo.js": "./js/model/geo.js?v=0.5.0",
+    "./js/model/ride.js": "./js/model/ride.js?v=0.5.0",
+    "./js/model/rider.js": "./js/model/rider.js?v=0.5.0",
+    "./js/model/route-store.js": "./js/model/route-store.js?v=0.5.0",
+    "./js/model/route.js": "./js/model/route.js?v=0.5.0",
+    "./js/model/states.js": "./js/model/states.js?v=0.5.0",
+    "./js/prefs.js": "./js/prefs.js?v=0.5.0",
+    "./js/session.js": "./js/session.js?v=0.5.0",
+    "./js/ui/chart.js": "./js/ui/chart.js?v=0.5.0",
+    "./js/ui/cues.js": "./js/ui/cues.js?v=0.5.0",
+    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.5.0",
+    "./js/ui/header.js": "./js/ui/header.js?v=0.5.0",
+    "./js/ui/landing.js": "./js/ui/landing.js?v=0.5.0",
+    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.5.0",
+    "./js/ui/map.js": "./js/ui/map.js?v=0.5.0",
+    "./js/ui/panel.js": "./js/ui/panel.js?v=0.5.0",
+    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.5.0"
   }
 }
   </script>
-  <script type="module" src="js/app.js?v=0.4.1"></script>
+  <script type="module" src="js/app.js?v=0.5.0"></script>
 </body>
 </html>

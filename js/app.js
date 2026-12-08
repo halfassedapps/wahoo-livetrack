@@ -2,6 +2,7 @@
 import { $, show } from './dom.js';
 import * as wahoo from './data/wahoo.js';
 import { setMetric } from './format.js';
+import { hasPosition, riderActivity } from './model/rider.js';
 import { prefs } from './prefs.js';
 import { createSession } from './session.js';
 import { createGraphs } from './ui/graphs.js';
@@ -11,9 +12,7 @@ import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.4.1';
-
-const hasPosition = (r) => r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0);
+const VERSION = '0.5.0';
 
 // All the on-screen components, updated together from one session snapshot.
 function createScreen() {
@@ -30,7 +29,7 @@ function createScreen() {
       const track = view.records.filter(hasPosition).map((r) => [r.lat, r.lon]);
       map.setTrack(track);
       map.setRoute(view.route ? view.route.coords : []);
-      map.setRider(track.at(-1), view.state === 'in_progress');
+      map.setRider(track.at(-1), riderActivity(view.state, view.records));
       header.update(view);
       panel.update(view);
       graphs.update(view);

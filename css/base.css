@@ -27,4 +27,8 @@ button { cursor: pointer; font: inherit; }
 #link-form { display: flex; gap: 8px; }
 #link-input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0f1115; color: var(--text); font-size: 15px; }
 #link-form button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+.examples { margin: 16px 0 0; font-size: 13px; }
+.examples dt { color: var(--muted); margin-top: 8px; }
+.examples dd { margin: 2px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.card .hint { margin: 16px 0 0; font-size: 12px; }
 .error { color: #ff7a7a; margin-top: 12px; }

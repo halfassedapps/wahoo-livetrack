@@ -1,9 +1,8 @@
 // The planned route: its geometry, turn cues, and where the rider is along it.
 import { MSG, toRecord } from '../data/fit.js';
 import { computeAscent } from './ride.js';
+import { EARTH_RADIUS as R, metresBetween, RAD } from './geo.js';
 
-const R = 6371000;
-const RAD = Math.PI / 180;
 const ON_ROUTE_M = 75;
 
 // Flat-earth metres from point p to b/a, good enough at segment scale.
@@ -19,12 +18,7 @@ function projectOnSegment(lat, lon, a, b) {
 
 function cumulative(coords) {
   const cum = [0];
-  for (let i = 1; i < coords.length; i++) {
-    const [a, b] = [coords[i - 1], coords[i]];
-    const x = (b[1] - a[1]) * RAD * Math.cos(((a[0] + b[0]) / 2) * RAD);
-    const y = (b[0] - a[0]) * RAD;
-    cum.push(cum[i - 1] + Math.hypot(x, y) * R);
-  }
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + metresBetween(coords[i - 1], coords[i]));
   return cum;
 }
 

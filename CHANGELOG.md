@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 - 2026-12-08
+- Landing page explains that a link or the ID alone works, with examples.
+- Graphs are easier to find: a "Show graphs" button, and stats you can graph are outlined with a chart mark.
+- The rider marker is a bicycle while riding and a coffee cup when paused or stopped for 3 minutes.
+
 ## 0.4.1 - 2026-12-07
 - Fix: just after an update the viewer could hang on "Loading". Files are now stamped with the version, and a stalled start offers a tap-to-reload button.
 

@@ -32,7 +32,8 @@ def ride_chunk(mode):
               (7, 'H', 0x84), (9, 'h', 0x83), (31, 'B', 0x02), (81, 'B', 0x02), (6, 'H', 0x84)]
     rows, dist, previous = [], 0, None
     for i in range(900):
-        f = 0.4 * min(i, 800) / 800
+        stop = 600 if mode == 'coffee' else 800  # 'coffee': stopped for the last 5 minutes
+        f = 0.4 * min(i, stop) / stop
         lat, lon = loop(1 - f if mode == 'reverse' else f)
         if mode == 'off' and i > 600:
             lat += 0.01
@@ -103,6 +104,7 @@ def check_ended(browser, base):
     assert pg.inner_text('#state-badge') == 'Ended'
     assert pg.inner_text('#updated').startswith('Finished ')
     assert pg.inner_text('#s-dist').startswith('5.3'), pg.inner_text('#s-dist')
+    assert pg.locator('.rider-dot').count() == 1 and pg.locator('.rider').count() == 0
     assert not feed, 'a finished ride must not open the live feed'
     assert not errors, errors
     pg.close()
@@ -200,6 +202,22 @@ def check_stuck_start(browser, base):
     print('ok stuck start recovers')
 
 
+def check_rider_and_graphs_button(browser, base):
+    for mode, marker in [('normal', '.rider.riding'), ('paused', '.rider.resting'), ('coffee', '.rider.resting')]:
+        pg = browser.new_page()
+        handler = mock_wahoo(mode)
+        pg.route('https://www.wahooligan.com/**', handler)
+        pg.route('https://cdn.wahooligan.com/**', handler)
+        pg.goto(base + '?t=t_testtoken')
+        pg.wait_for_selector(marker)
+        if mode == 'normal':
+            assert pg.locator('.stat.graphable').count() == 4  # speed, elevation, HR, power
+            pg.click('#btn-graphs')
+            assert pg.is_visible('#chart-panel') and pg.locator('#chart-host path.series').count() == 1
+        pg.close()
+    print('ok rider markers and graphs button')
+
+
 def check(browser, base, mode, device, size):
     pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
     errors = []
@@ -294,6 +312,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome')
         check_ended(browser, base)
+        check_rider_and_graphs_button(browser, base)
         check_stuck_start(browser, base)
         check_route_kept_after_end(browser, base)
         check_feed(browser, base)
@@ -305,6 +324,13 @@ def main():
         landing.fill('#link-input', 'nope')
         landing.click('#link-form button')
         assert landing.is_visible('#landing-error')
+        for entry in ['t_AbC123dEf456', 'https://www.wahooligan.com/users/live/t_AbC123dEf456']:
+            landing.goto(base)
+            landing.fill('#link-input', entry)
+            landing.click('#link-form button')
+            landing.wait_for_url('**?t=t_AbC123dEf456')
+        landing.goto(base)
+        landing.screenshot(path=f'{tempfile.gettempdir()}/smoke-landing.png')
         print('ok landing')
         browser.close()
     server.shutdown()

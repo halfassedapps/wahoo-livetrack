@@ -37,6 +37,7 @@ export function createPanel({ onGraph }) {
     return built;
   });
   const tabs = [...document.querySelectorAll('[data-tab]')];
+  $('btn-graphs').onclick = () => onGraph();
 
   function setCollapsed(collapsed) {
     $('stats').classList.toggle('collapsed', collapsed);
@@ -63,6 +64,7 @@ export function createPanel({ onGraph }) {
         if (def.routeOnly) show(node, !!view.route);
         if (def.graph) node.classList.toggle('graphable', hasData(view.records, def.graph));
       }
+      $('btn-graphs').disabled = !tiles.some(({ def }) => def.graph && hasData(view.records, def.graph));
       updateRouteProgress(view);
       cues.update(view);
     },

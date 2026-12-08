@@ -121,8 +121,10 @@ export function createGraphs() {
   }
 
   // From a stat tile: a closed graph starts with just that one; an open one adds it.
-  function open(field) {
-    if (!view || !hasData(view.records, field)) return;
+  // Without a field (the "Show graphs" button) it starts with the first available.
+  function open(wanted) {
+    const field = wanted || (view && Object.keys(GRAPHS).find((f) => hasData(view.records, f)));
+    if (!view || !field || !hasData(view.records, field)) return;
     if (!isOpen) { selected.clear(); hoverT = null; }
     selected.add(field);
     setOpen(true);
