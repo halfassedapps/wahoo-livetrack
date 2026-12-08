@@ -321,6 +321,13 @@ def main():
                 check(browser, base, mode, device, size)
         landing = browser.new_page()
         landing.goto(base)
+        for icon in landing.eval_on_selector_all('link[rel$=icon]', 'links => links.map(l => l.href)'):
+            assert landing.request.get(icon).ok, icon + ' is missing'
+        assert landing.eval_on_selector('.brand img', 'i => i.complete && i.naturalWidth > 0'), 'badge failed to load'
+        landing.set_viewport_size({'width': 320, 'height': 568})
+        card = landing.locator('.card').bounding_box()
+        assert card['x'] >= 0 and card['x'] + card['width'] <= 320, f'landing card overflows a small phone: {card}'
+        landing.set_viewport_size({'width': 1280, 'height': 720})
         landing.fill('#link-input', 'nope')
         landing.click('#link-form button')
         assert landing.is_visible('#landing-error')

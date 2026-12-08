@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>LiveTrack Viewer</title>
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="LiveTrack">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/base.css?v=0.5.2">
-  <link rel="stylesheet" href="css/map.css?v=0.5.2">
-  <link rel="stylesheet" href="css/panel.css?v=0.5.2">
-  <link rel="stylesheet" href="css/chart.css?v=0.5.2">
+  <link rel="stylesheet" href="css/base.css?v=0.6.0">
+  <link rel="stylesheet" href="css/map.css?v=0.6.0">
+  <link rel="stylesheet" href="css/panel.css?v=0.6.0">
+  <link rel="stylesheet" href="css/chart.css?v=0.6.0">
 </head>
 <body>
   <!-- Landing: paste a link -->
   <section id="landing" class="landing hidden">
     <div class="card">
-      <h1>LiveTrack Viewer</h1>
+      <h1 class="brand"><img src="icons/powered-by.svg" alt="LiveTrack, powered by Half Assed Apps" width="320" height="80"></h1>
       <p>Paste a Wahoo LiveTrack link, or just its ID.</p>
       <form id="link-form">
         <input id="link-input" type="text" autocomplete="off" spellcheck="false"
@@ -135,32 +138,32 @@
   <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=0.5.2",
-    "./js/data/fit.js": "./js/data/fit.js?v=0.5.2",
-    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.5.2",
-    "./js/dom.js": "./js/dom.js?v=0.5.2",
-    "./js/format.js": "./js/format.js?v=0.5.2",
-    "./js/model/geo.js": "./js/model/geo.js?v=0.5.2",
-    "./js/model/ride.js": "./js/model/ride.js?v=0.5.2",
-    "./js/model/rider.js": "./js/model/rider.js?v=0.5.2",
-    "./js/model/route-store.js": "./js/model/route-store.js?v=0.5.2",
-    "./js/model/route.js": "./js/model/route.js?v=0.5.2",
-    "./js/model/states.js": "./js/model/states.js?v=0.5.2",
-    "./js/prefs.js": "./js/prefs.js?v=0.5.2",
-    "./js/session.js": "./js/session.js?v=0.5.2",
-    "./js/ui/chart.js": "./js/ui/chart.js?v=0.5.2",
-    "./js/ui/cues.js": "./js/ui/cues.js?v=0.5.2",
-    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.5.2",
-    "./js/ui/header.js": "./js/ui/header.js?v=0.5.2",
-    "./js/ui/landing.js": "./js/ui/landing.js?v=0.5.2",
-    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.5.2",
-    "./js/ui/map.js": "./js/ui/map.js?v=0.5.2",
-    "./js/ui/panel.js": "./js/ui/panel.js?v=0.5.2",
-    "./js/ui/rider-icons.js": "./js/ui/rider-icons.js?v=0.5.2",
-    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.5.2"
+    "./js/app.js": "./js/app.js?v=0.6.0",
+    "./js/data/fit.js": "./js/data/fit.js?v=0.6.0",
+    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.6.0",
+    "./js/dom.js": "./js/dom.js?v=0.6.0",
+    "./js/format.js": "./js/format.js?v=0.6.0",
+    "./js/model/geo.js": "./js/model/geo.js?v=0.6.0",
+    "./js/model/ride.js": "./js/model/ride.js?v=0.6.0",
+    "./js/model/rider.js": "./js/model/rider.js?v=0.6.0",
+    "./js/model/route-store.js": "./js/model/route-store.js?v=0.6.0",
+    "./js/model/route.js": "./js/model/route.js?v=0.6.0",
+    "./js/model/states.js": "./js/model/states.js?v=0.6.0",
+    "./js/prefs.js": "./js/prefs.js?v=0.6.0",
+    "./js/session.js": "./js/session.js?v=0.6.0",
+    "./js/ui/chart.js": "./js/ui/chart.js?v=0.6.0",
+    "./js/ui/cues.js": "./js/ui/cues.js?v=0.6.0",
+    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.6.0",
+    "./js/ui/header.js": "./js/ui/header.js?v=0.6.0",
+    "./js/ui/landing.js": "./js/ui/landing.js?v=0.6.0",
+    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.6.0",
+    "./js/ui/map.js": "./js/ui/map.js?v=0.6.0",
+    "./js/ui/panel.js": "./js/ui/panel.js?v=0.6.0",
+    "./js/ui/rider-icons.js": "./js/ui/rider-icons.js?v=0.6.0",
+    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.6.0"
   }
 }
   </script>
-  <script type="module" src="js/app.js?v=0.5.2"></script>
+  <script type="module" src="js/app.js?v=0.6.0"></script>
 </body>
 </html>

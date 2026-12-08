@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 0 320 80">
+  <title>LiveTrack, powered by Half Assed Apps</title>
+  <rect width="320" height="80" rx="14" fill="#0f1115"/>
+  <svg x="12" y="12" width="56" height="56" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#ff4f2e"/>
+  <!-- Road bike, side view. -->
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)">
+    <g stroke-width="2">
+      <circle cx="14.5" cy="43" r="11.3"/>
+      <circle cx="49.5" cy="43" r="11.3"/>
+    </g>
+    <!-- background-coloured edge, so the rims break where the frame crosses them -->
+    <path stroke="#ff4f2e" stroke-width="5" stroke-linecap="butt" d="M15.5 41.2L23 27M45.5 33L48.7 41"/>
+    <!-- frame: rear triangle, seat tube, level top tube, down tube -->
+    <path stroke-width="2.3" d="M14.5 43H29L23 24L23.6 26L14.5 43M23.6 26H42.8M43.8 28.5L29 43"/>
+    <!-- head tube and fork -->
+    <path stroke-width="2.4" d="M42 22.5L44 29"/>
+    <path stroke-width="3" d="M44 29L49.5 43"/>
+    <!-- seat post, stem and drop bar -->
+    <path stroke-width="2.3" d="M23 24L22 20.5M42 22.5L41.3 20.5H49A3.3 3.3 0 0 1 49 27.1H47.5"/>
+    <!-- crank arms and pedals, half a turn apart -->
+    <path stroke-width="2" d="M27 50.5L31 35.5M29 35.5H33.2M24.8 50.5H29"/>
+    <g fill="#fff" stroke="none">
+      <circle cx="29" cy="43" r="3"/>
+      <circle cx="14.5" cy="43" r="1.8"/>
+      <circle cx="49.5" cy="43" r="1.8"/>
+      <!-- small racing saddle -->
+      <path d="M17.8 18.6C19.6 17.8 22 19 24.2 19.1L27 19.2C28.3 19.4 28.1 20.7 26.8 20.7L23.8 20.9C21.6 22.4 18.4 21.4 17.8 18.6Z"/>
+    </g>
+  </g>
+</svg>
+  <g font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="82" y="39" font-size="27" font-weight="700" fill="#ffffff">LiveTrack</text>
+    <text x="82" y="61" font-size="15" fill="#9097a3">powered by <tspan font-weight="700" fill="#ff4f2e">Half Assed Apps</tspan></text>
+  </g>
+</svg>

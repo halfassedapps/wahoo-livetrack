@@ -34,6 +34,17 @@ Dependencies point one way: `ui` and `model` never fetch, and only `data/wahoo.j
 knows Wahoo's URLs and payload shape. To add a figure to the panel, add a line to
 `js/ui/tiles.js`; to make it graphable, add one to `GRAPHS` in `js/ui/graphs.js`.
 
+## Brand images
+In `icons/`, all built from `favicon.svg` by `python3 tools/brand.py`:
+
+| File | Use |
+|---|---|
+| `favicon.svg` | The bike, as vector |
+| `livetrack-bike.png` | The bike, 256 px, for email |
+| `powered-by.svg` / `powered-by.png` | "LiveTrack, powered by Half Assed Apps" badge (PNG is 640 x 160; show it at 320 x 80) |
+
+Email clients such as Gmail and Outlook don't show SVG, so use the PNGs there.
+
 ## Run and test
 No build step, but after changing `VERSION` or adding a file run `python3 tools/stamp.py`
 (the smoke test fails if you forget). `python3 -m http.server`, then open `http://localhost:8000/?t=<token>`.

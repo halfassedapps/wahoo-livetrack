@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 - 2026-12-08
+- Road-bike favicon and iPhone home-screen icon.
+- "LiveTrack, powered by Half Assed Apps" badge on the landing page, with SVG and PNG copies for email.
+
 ## 0.5.2 - 2026-12-08
 - Renamed "Other link" to "Enter new ride link".
 
