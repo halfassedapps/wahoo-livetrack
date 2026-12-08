@@ -2,7 +2,7 @@
 
 ## 0.5.0 - 2026-12-08
 - Landing page explains that a link or the ID alone works, with examples.
-- Graphs are easier to find: a "Show graphs" button, and stats you can graph are outlined with a chart mark.
+- Graphs are easier to find: stats you can graph are outlined with a chart mark (tap one to open its graph).
 - The rider marker is a bicycle while riding and a coffee cup when paused or stopped for 3 minutes.
 
 ## 0.4.1 - 2026-12-07

@@ -202,7 +202,7 @@ def check_stuck_start(browser, base):
     print('ok stuck start recovers')
 
 
-def check_rider_and_graphs_button(browser, base):
+def check_rider_and_graphs(browser, base):
     for mode, marker in [('normal', '.rider.riding'), ('paused', '.rider.resting'), ('coffee', '.rider.resting')]:
         pg = browser.new_page()
         handler = mock_wahoo(mode)
@@ -212,10 +212,10 @@ def check_rider_and_graphs_button(browser, base):
         pg.wait_for_selector(marker)
         if mode == 'normal':
             assert pg.locator('.stat.graphable').count() == 4  # speed, elevation, HR, power
-            pg.click('#btn-graphs')
+            pg.click('.stat.graphable')
             assert pg.is_visible('#chart-panel') and pg.locator('#chart-host path.series').count() == 1
         pg.close()
-    print('ok rider markers and graphs button')
+    print('ok rider markers and graphs')
 
 
 def check(browser, base, mode, device, size):
@@ -312,7 +312,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome')
         check_ended(browser, base)
-        check_rider_and_graphs_button(browser, base)
+        check_rider_and_graphs(browser, base)
         check_stuck_start(browser, base)
         check_route_kept_after_end(browser, base)
         check_feed(browser, base)

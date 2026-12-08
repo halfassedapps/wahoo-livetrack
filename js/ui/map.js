@@ -14,8 +14,8 @@ const icon = (className, size, content = '') =>
 
 // Rider marker for each activity.
 const RIDER_ICONS = {
-  riding: () => icon('rider riding', 34, '🚲'),
-  resting: () => icon('rider resting', 34, '☕'),
+  riding: () => icon('rider riding', 28, '<span>🚲</span>'),
+  resting: () => icon('rider resting', 28, '☕'),
   off: () => icon('rider-dot', 18),
 };
 

@@ -41,8 +41,6 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 13l4-6 3 3 6-8' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 13l4-6 3 3 6-8' fill='none' stroke='black' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.graphs-button { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; }
-.graphs-button:disabled { background: var(--active); color: var(--muted); cursor: default; }
 
 @media (max-width: 700px) {
   .stats { left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; }
@@ -57,8 +55,7 @@
   .grid { gap: 4px; }
   .stat { padding: 2px 5px; }
   .graphs-hint { display: none; }
-  .graphs-button { margin-top: 6px; padding: 7px; }
-  .route-row { margin-top: 8px; }
+    .route-row { margin-top: 8px; }
   .foot { margin-top: 8px; }
   .chart-open .stats { visibility: hidden; }
 }
