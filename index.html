@@ -9,10 +9,10 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="LiveTrack">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/base.css?v=0.6.1">
-  <link rel="stylesheet" href="css/map.css?v=0.6.1">
-  <link rel="stylesheet" href="css/panel.css?v=0.6.1">
-  <link rel="stylesheet" href="css/chart.css?v=0.6.1">
+  <link rel="stylesheet" href="css/base.css?v=0.7.0">
+  <link rel="stylesheet" href="css/map.css?v=0.7.0">
+  <link rel="stylesheet" href="css/panel.css?v=0.7.0">
+  <link rel="stylesheet" href="css/chart.css?v=0.7.0">
 </head>
 <body>
   <!-- Landing: paste a link -->
@@ -104,7 +104,12 @@
         <button id="chart-close" class="chart-close" aria-label="Close graph">✕</button>
       </div>
       <div id="chart-readings" class="chart-readings"></div>
-      <div id="chart-at" class="chart-at"></div>
+      <div class="chart-bar">
+        <div id="chart-at" class="chart-at"></div>
+        <label id="smooth-label" class="chart-smooth hidden"><input id="smooth" type="checkbox"> Smooth (30 s)</label>
+        <button id="chart-show" class="chart-action hidden">Show on map</button>
+        <button id="chart-reset" class="chart-action hidden">Reset zoom</button>
+      </div>
       <div id="chart-host" class="chart-host"></div>
       <div id="chart-note" class="hint"></div>
     </section>
@@ -142,33 +147,36 @@
   <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=0.6.1",
-    "./js/data/fit.js": "./js/data/fit.js?v=0.6.1",
-    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.6.1",
-    "./js/dom.js": "./js/dom.js?v=0.6.1",
-    "./js/format.js": "./js/format.js?v=0.6.1",
-    "./js/model/geo.js": "./js/model/geo.js?v=0.6.1",
-    "./js/model/ride.js": "./js/model/ride.js?v=0.6.1",
-    "./js/model/rider.js": "./js/model/rider.js?v=0.6.1",
-    "./js/model/route-store.js": "./js/model/route-store.js?v=0.6.1",
-    "./js/model/route.js": "./js/model/route.js?v=0.6.1",
-    "./js/model/states.js": "./js/model/states.js?v=0.6.1",
-    "./js/prefs.js": "./js/prefs.js?v=0.6.1",
-    "./js/session.js": "./js/session.js?v=0.6.1",
-    "./js/ui/chart.js": "./js/ui/chart.js?v=0.6.1",
-    "./js/ui/cues.js": "./js/ui/cues.js?v=0.6.1",
-    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.6.1",
-    "./js/ui/header.js": "./js/ui/header.js?v=0.6.1",
-    "./js/ui/landing.js": "./js/ui/landing.js?v=0.6.1",
-    "./js/ui/logo.js": "./js/ui/logo.js?v=0.6.1",
-    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.6.1",
-    "./js/ui/map.js": "./js/ui/map.js?v=0.6.1",
-    "./js/ui/panel.js": "./js/ui/panel.js?v=0.6.1",
-    "./js/ui/rider-icons.js": "./js/ui/rider-icons.js?v=0.6.1",
-    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.6.1"
+    "./js/app.js": "./js/app.js?v=0.7.0",
+    "./js/data/fit.js": "./js/data/fit.js?v=0.7.0",
+    "./js/data/wahoo.js": "./js/data/wahoo.js?v=0.7.0",
+    "./js/dom.js": "./js/dom.js?v=0.7.0",
+    "./js/format.js": "./js/format.js?v=0.7.0",
+    "./js/model/geo.js": "./js/model/geo.js?v=0.7.0",
+    "./js/model/ride.js": "./js/model/ride.js?v=0.7.0",
+    "./js/model/rider.js": "./js/model/rider.js?v=0.7.0",
+    "./js/model/route-store.js": "./js/model/route-store.js?v=0.7.0",
+    "./js/model/route.js": "./js/model/route.js?v=0.7.0",
+    "./js/model/series.js": "./js/model/series.js?v=0.7.0",
+    "./js/model/states.js": "./js/model/states.js?v=0.7.0",
+    "./js/prefs.js": "./js/prefs.js?v=0.7.0",
+    "./js/session.js": "./js/session.js?v=0.7.0",
+    "./js/ui/axis.js": "./js/ui/axis.js?v=0.7.0",
+    "./js/ui/chart-gestures.js": "./js/ui/chart-gestures.js?v=0.7.0",
+    "./js/ui/chart.js": "./js/ui/chart.js?v=0.7.0",
+    "./js/ui/cues.js": "./js/ui/cues.js?v=0.7.0",
+    "./js/ui/graphs.js": "./js/ui/graphs.js?v=0.7.0",
+    "./js/ui/header.js": "./js/ui/header.js?v=0.7.0",
+    "./js/ui/landing.js": "./js/ui/landing.js?v=0.7.0",
+    "./js/ui/logo.js": "./js/ui/logo.js?v=0.7.0",
+    "./js/ui/map-controls.js": "./js/ui/map-controls.js?v=0.7.0",
+    "./js/ui/map.js": "./js/ui/map.js?v=0.7.0",
+    "./js/ui/panel.js": "./js/ui/panel.js?v=0.7.0",
+    "./js/ui/rider-icons.js": "./js/ui/rider-icons.js?v=0.7.0",
+    "./js/ui/tiles.js": "./js/ui/tiles.js?v=0.7.0"
   }
 }
   </script>
-  <script type="module" src="js/app.js?v=0.6.1"></script>
+  <script type="module" src="js/app.js?v=0.7.0"></script>
 </body>
 </html>

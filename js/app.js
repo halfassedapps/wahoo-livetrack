@@ -13,12 +13,15 @@ import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.6.1';
+const VERSION = '0.7.0';
 
 // All the on-screen components, updated together from one session snapshot.
 function createScreen() {
   const header = createHeader();
-  const graphs = createGraphs();
+  const graphs = createGraphs({
+    onHighlight: (coords) => map.setHighlight(coords),
+    onShow: (coords, covered) => map.showStretch(coords, covered),
+  });
   const panel = createPanel({ onGraph: graphs.open });
   const map = createRideMap({ container: 'map', panel: $('stats'), onFollowChange: showFollow });
   wireMapControls(map);

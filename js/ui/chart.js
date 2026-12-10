@@ -1,13 +1,16 @@
 // Ride chart: any number of series over clock time (or route distance, with the
 // route's elevation shaded behind). Each series is scaled to its own range; value
 // labels appear only when there is a single series, so there is never a second axis.
-// It draws only; readings under the pointer are handed back for the caller to show.
-import { fmtClock } from '../format.js';
+// It draws only; readings and selected ranges are handed back to the caller.
+import { timeTicks, valueTicks as roundTicks } from './axis.js';
+import { wireGestures } from './chart-gestures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const GAP_MS = 30000; // break the line across pauses and dropouts
 const MARGIN = { l: 44, r: 10, t: 8, b: 20 };
 const GRID_LINES = 4;
+const TICK_SPACING = 90; // px between x labels
+const CLIP_ID = 'chart-plot';
 
 function el(parent, tag, attrs, text) {
   const n = document.createElementNS(NS, tag);
@@ -33,14 +36,6 @@ function downsample(points, n) {
   return out;
 }
 
-function niceTicks(lo, hi, count) {
-  const raw = (hi - lo) / count, mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw);
-  const ticks = [];
-  for (let v = Math.floor(lo / step) * step; v < hi + step; v += step) ticks.push(+v.toFixed(6));
-  return ticks;
-}
-
 const extent = (points) => points.reduce(([lo, hi], p) => [Math.min(lo, p.v), Math.max(hi, p.v)], [Infinity, -Infinity]);
 
 const nearest = (points, t) => points.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), points[0]);
@@ -50,7 +45,7 @@ function valueTicks(points, zero) {
   let [lo, hi] = points.length ? extent(points) : [0, 100];
   if (zero) lo = Math.min(0, lo);
   if (hi - lo < 4) { hi += 2; if (!zero) lo -= 2; }
-  return niceTicks(lo, hi, GRID_LINES);
+  return roundTicks(lo, hi, GRID_LINES);
 }
 
 // Horizontal geometry shared by every series.
@@ -61,6 +56,7 @@ function makeFrame(width, height, [t0, t1]) {
   return {
     width, height, plotW, plotH, bottom, t0, t1,
     x: (t) => MARGIN.l + (plotW * (t - t0)) / (t1 - t0),
+    clamp: (px) => Math.min(MARGIN.l + plotW, Math.max(MARGIN.l, px)),
     timeAt: (px) => t0 + (t1 - t0) * Math.min(1, Math.max(0, (px - MARGIN.l) / plotW)),
   };
 }
@@ -100,10 +96,12 @@ function drawValueGrid(svg, f, lone) {
   }
 }
 
-function drawTimeLabels(svg, f, xLabel) {
-  for (const [share, anchor] of [[0, 'start'], [0.5, 'middle'], [1, 'end']]) {
-    const t = f.t0 + (f.t1 - f.t0) * share;
-    el(svg, 'text', { x: f.x(t), y: f.height - 5, 'text-anchor': anchor }, xLabel(t));
+function drawXLabels(svg, f, ticks) {
+  for (const { at, label } of ticks(f.t0, f.t1, Math.max(2, Math.floor(f.plotW / TICK_SPACING)))) {
+    const x = f.x(at);
+    // Keep the outermost labels inside the drawing.
+    const anchor = x < MARGIN.l + 30 ? 'start' : x > f.width - MARGIN.r - 30 ? 'end' : 'middle';
+    el(svg, 'text', { x, y: f.height - 5, 'text-anchor': anchor }, label);
   }
 }
 
@@ -129,7 +127,7 @@ function createReadout(svg, f, plotted, { partial, backdrop }) {
     const p = points.length ? nearest(points, t) : null;
     return p && !(partial && Math.abs(p.t - t) > reach) ? p : null;
   };
-  return (t) => {
+  const read = (t) => {
     cross.setAttribute('x1', f.x(t));
     cross.setAttribute('x2', f.x(t));
     cross.setAttribute('visibility', 'visible');
@@ -142,6 +140,20 @@ function createReadout(svg, f, plotted, { partial, backdrop }) {
     }
     return { t, values, backdrop: backdrop?.length ? nearest(backdrop, t).v : null };
   };
+  read.clear = () => {
+    cross.setAttribute('visibility', 'hidden');
+    marks.textContent = '';
+  };
+  return read;
+}
+
+// The points inside a window, plus one each side so lines run to the edges.
+function windowed(points, [lo, hi]) {
+  const from = points.findIndex((p) => p.t >= lo);
+  if (from < 0) return [];
+  let to = from;
+  while (to < points.length && points[to].t <= hi) to++;
+  return points.slice(Math.max(0, from - 1), to + 1);
 }
 
 // Thin a series to about one point per 1.5 px of the width it actually covers.
@@ -160,44 +172,64 @@ function timeExtent(series) {
 // series: [{ key, color, zero, points: [{t, v}] sorted by t }]
 // backdrop: { points, key, toAxis } is shaded context. If the series named `key` is
 // plotted, the two share its scale (toAxis converts backdrop values to its units).
-// t is a timestamp unless domain/xLabel say otherwise. onRead(reading | null).
+// t is a timestamp unless domain/ticks say otherwise; zoom narrows the x range.
+// onRead(reading | null); onDrag(range | null) while selecting, onSelect(range)
+// when done; onPress(bool) while a pointer is down.
 export function drawChart(host, series, opts) {
-  const { domain, gap = GAP_MS, xLabel = fmtClock, backdrop, hoverT, onRead } = opts;
+  const { domain, zoom, gap = GAP_MS, ticks = timeTicks, hoverT, onRead } = opts;
   host.textContent = '';
   const width = host.clientWidth, height = host.clientHeight;
-  const fitted = series.map((s) => ({ ...s, points: fitToWidth(s.points, width, domain) }));
-  const span = domain || timeExtent(fitted);
+  const clip = (points) => (zoom ? windowed(points, zoom) : points);
+  const fitted = series.map((s) => ({ ...s, points: fitToWidth(clip(s.points), width, zoom || domain) }));
+  const span = zoom || domain || timeExtent(fitted);
   if (!span) { host.textContent = series.length ? 'Not enough data yet.' : 'Choose something to graph.'; return; }
 
   const f = makeFrame(width, height, span);
+  const backdrop = opts.backdrop && { ...opts.backdrop, points: clip(opts.backdrop.points) };
   const shared = backdrop && fitted.find((s) => s.key === backdrop.key);
   const onAxis = shared ? backdrop.points.map((p) => ({ t: p.t, v: backdrop.toAxis(p.v) })) : null;
   const plotted = fitted.map((s) => {
-    const ticks = valueTicks(s === shared ? s.points.concat(onAxis) : s.points, s.zero);
-    return { ...s, ticks, y: valueScale(f, ticks) };
+    const values = valueTicks(s === shared ? s.points.concat(onAxis) : s.points, s.zero);
+    return { ...s, ticks: values, y: valueScale(f, values) };
   });
 
   const svg = el(host, 'svg', { width, height, role: 'img' });
+  el(el(svg, 'clipPath', { id: CLIP_ID }), 'rect', { x: MARGIN.l, y: 0, width: f.plotW, height: f.bottom });
+  const plot = () => el(svg, 'g', { 'clip-path': `url(#${CLIP_ID})` });
   if (backdrop?.points.length > 1) {
     const sharedScale = shared && plotted.find((s) => s.key === backdrop.key).y;
-    drawBackdrop(svg, f, onAxis || backdrop.points, sharedScale || silhouette(f, backdrop.points));
+    drawBackdrop(plot(), f, onAxis || backdrop.points, sharedScale || silhouette(f, backdrop.points));
   }
   drawValueGrid(svg, f, plotted.length === 1 ? plotted[0] : null);
-  drawTimeLabels(svg, f, xLabel);
-  for (const s of plotted) drawLine(svg, f, s, gap);
+  drawXLabels(svg, f, ticks);
+  const lines = plot();
+  for (const s of plotted) drawLine(lines, f, s, gap);
   // "You are here", visible even before a line is long enough to see.
-  if (domain) for (const s of plotted) if (s.points.length) drawDot(svg, f, s, s.points.at(-1));
+  if (domain) {
+    for (const s of plotted) {
+      const last = s.points.at(-1);
+      if (last && last.t >= f.t0 && last.t <= f.t1) drawDot(svg, f, s, last);
+    }
+  }
 
+  const selection = el(svg, 'rect', { y: MARGIN.t, height: f.plotH, width: 0, class: 'selection' });
   const read = createReadout(svg, f, plotted, { partial: !!domain, backdrop: backdrop?.points });
-  const move = (e) => onRead(read(f.timeAt(e.clientX - svg.getBoundingClientRect().left)));
-  svg.addEventListener('pointerdown', move);
-  svg.addEventListener('pointermove', move);
-  // A finger lifting keeps its reading; a mouse leaving goes back to the latest.
-  svg.addEventListener('pointerleave', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    svg.querySelector('.cross').setAttribute('visibility', 'hidden');
-    svg.querySelector('g').textContent = '';
-    onRead(null);
+  const range = (a, b) => [f.timeAt(Math.min(a, b)), f.timeAt(Math.max(a, b))];
+  wireGestures(svg, {
+    onPress: opts.onPress,
+    onRead: (px) => onRead(read(f.timeAt(px))),
+    onLeave() {
+      read.clear();
+      onRead(null);
+    },
+    onDrag(from, to) {
+      const [a, b] = from == null ? [0, 0] : [f.clamp(from), f.clamp(to)];
+      selection.setAttribute('x', Math.min(a, b));
+      selection.setAttribute('width', Math.abs(b - a));
+      opts.onDrag(from == null ? null : range(from, to));
+    },
+    onSelect: (from, to) => opts.onSelect(range(from, to)),
+    onReset: opts.onReset,
   });
   if (hoverT != null && hoverT >= f.t0 && hoverT <= f.t1) onRead(read(hoverT));
 }

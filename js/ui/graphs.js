@@ -1,8 +1,16 @@
 // The popup graph: pick any metrics and they are drawn together.
 import { $, h, show } from '../dom.js';
-import { convert, fmtClock, fmtDistance, fmtElevation, formatConverted } from '../format.js';
+import { convert, fmtClock, fmtDistance, fmtDuration, fmtElevation, formatConverted } from '../format.js';
 import { hasData } from '../model/ride.js';
+import { hasPosition } from '../model/rider.js';
+import { inRange, samples, smooth, stats, timeSpan, xPositions } from '../model/series.js';
+import { prefs } from '../prefs.js';
+import { distanceTicks } from './axis.js';
 import { drawChart } from './chart.js';
+
+const SMOOTH_MS = 30000;
+// Narrowest zoom: any closer and there is nothing to see.
+const MIN_ZOOM = { time: 30000, distance: 150 };
 
 // Keyed by record field. Colours follow the metric, whatever else is selected.
 const GRAPHS = {
@@ -16,29 +24,29 @@ const GRAPHS = {
 
 const swatch = (color) => h('i', { className: 'swatch', attrs: { style: `background:${color}` } });
 
-// Values are in display units. With `along` (route distance per record) x is
-// distance, keeping only forward progress.
-function buildSeries(records, field, along) {
+// A metric ready to draw. Average and max come from the raw samples inside the
+// zoomed range, so smoothing never changes them.
+function buildSeries(records, field, xs, { zoom, smoothing }) {
   const { quantity, color, zero } = GRAPHS[field];
-  const points = [];
-  let sum = 0, count = 0, max = -Infinity, latest = null, reached = -1;
-  records.forEach((r, i) => {
-    if (r[field] == null) return;
-    const v = convert(quantity, r[field]);
-    sum += v;
-    count++;
-    latest = v;
-    if (v > max) max = v;
-    if (!along) points.push({ t: r.time, v });
-    else if (along[i] != null && along[i] > reached) { points.push({ t: along[i], v }); reached = along[i]; }
-  });
-  return { key: field, color, zero, points, latest, average: count ? sum / count : null, max: count ? max : null };
+  const raw = samples(records, field, quantity, xs);
+  const shown = smoothing ? smooth(raw, smoothing) : raw;
+  const visible = (list) => (zoom ? list.filter((p) => inRange(p.x, zoom)) : list);
+  const { average, max } = stats(visible(raw));
+  return {
+    key: field,
+    color,
+    zero,
+    points: shown.filter((p) => p.x != null).map((p) => ({ t: p.x, v: p.v })),
+    latest: stats(visible(shown)).latest,
+    average,
+    max,
+  };
 }
 
 const routeAxis = (route) => ({
   domain: [0, route.total],
   gap: 500,
-  xLabel: fmtDistance,
+  ticks: distanceTicks,
   backdrop: {
     points: route.cum.map((d, i) => ({ t: d, v: route.alt[i] })).filter((p) => p.v != null),
     key: 'alt',
@@ -59,8 +67,15 @@ function legendItem(series, reading) {
   ]);
 }
 
-function readingPlace(reading, alongRoute) {
-  if (!reading) return 'Latest values. Drag across the graph to read any point.';
+const fmtRange = ([lo, hi], alongRoute) => (alongRoute
+  ? `${fmtDistance(lo)} – ${fmtDistance(hi)}`
+  : `${fmtClock(lo)} – ${fmtClock(hi)} (${fmtDuration((hi - lo) / 1000)})`);
+
+function readingPlace(reading, alongRoute, zoom) {
+  if (!reading) {
+    return zoom ? `Zoomed: ${fmtRange(zoom, alongRoute)}. Average and max are for this stretch.`
+      : 'Hover or tap to read a point. Drag across to zoom in.';
+  }
   const where = alongRoute ? fmtDistance(reading.t) : fmtClock(reading.t);
   const routeElevation = reading.backdrop == null ? '' : ` · route elevation ${fmtElevation(reading.backdrop)}`;
   return `At ${where}${routeElevation}`;
@@ -73,11 +88,24 @@ function chartNote(alongRoute, count) {
   return notes.join(' ');
 }
 
-export function createGraphs() {
+function widen([lo, hi], least) {
+  const pad = Math.max(0, least - (hi - lo)) / 2;
+  return [lo - pad, hi + pad];
+}
+
+// onHighlight(coords): the stretch of track being selected or zoomed ([] for none).
+// onShow(coords, coveredPx): the viewer asked to see that stretch on the map.
+export function createGraphs({ onHighlight, onShow }) {
   let view = null;
   let isOpen = false;
   const selected = new Set();
   let hoverT = null;
+  let zoom = null; // x range, in ms or route metres
+  let zoomAlongRoute = false;
+  let stretch = []; // track coordinates of the selection
+  // Redrawing under a pressed pointer would lose the drag, so updates wait.
+  let pressed = false;
+  let stale = false;
 
   function renderChoices(records) {
     $('chart-choices').replaceChildren(...Object.entries(GRAPHS)
@@ -88,25 +116,71 @@ export function createGraphs() {
       }, [swatch(g.color), g.label])));
   }
 
+  function highlight(range, xs) {
+    const span = range && timeSpan(view.records, xs, range);
+    stretch = span
+      ? view.records.filter((r) => hasPosition(r) && inRange(r.time, span)).map((r) => [r.lat, r.lon])
+      : [];
+    onHighlight(stretch);
+  }
+
   function render() {
     if (!isOpen || !view) return;
+    if (pressed) { stale = true; return; }
+    stale = false;
     const { records, route, match } = view;
     renderChoices(records);
 
     const alongRoute = !!match && route.alt.some((a) => a != null);
+    const xs = xPositions(records, alongRoute ? match.along : null);
+    // A zoom range means nothing once the axis changes or its data is gone.
+    if (zoom && (zoomAlongRoute !== alongRoute || !xs.some((x) => inRange(x, zoom)))) zoom = null;
+
     const series = Object.keys(GRAPHS)
       .filter((field) => selected.has(field) && hasData(records, field))
-      .map((field) => buildSeries(records, field, alongRoute ? match.along : null));
+      .map((field) => buildSeries(records, field, xs, {
+        zoom,
+        smoothing: field === 'power' && prefs.smoothPower ? SMOOTH_MS : 0,
+      }));
     const showReading = (reading) => {
       hoverT = reading ? reading.t : null;
       $('chart-readings').replaceChildren(...series.map((s) => legendItem(s, reading)));
-      $('chart-at').textContent = series.length ? readingPlace(reading, alongRoute) : '';
+      $('chart-at').textContent = series.length ? readingPlace(reading, alongRoute, zoom) : '';
     };
 
     const held = hoverT;
     showReading(null);
     $('chart-note').textContent = chartNote(alongRoute, series.length);
-    drawChart($('chart-host'), series, { hoverT: held, onRead: showReading, ...(alongRoute && routeAxis(route)) });
+    show($('smooth-label'), series.some((s) => s.key === 'power'));
+    show($('chart-show'), !!zoom);
+    show($('chart-reset'), !!zoom);
+    highlight(zoom, xs);
+
+    drawChart($('chart-host'), series, {
+      ...(alongRoute && routeAxis(route)),
+      zoom,
+      hoverT: held,
+      onRead: showReading,
+      onPress(down) {
+        pressed = down;
+        // After the gesture's other handlers have run.
+        if (!down) queueMicrotask(() => { if (stale) render(); });
+      },
+      onDrag: (range) => highlight(range || zoom, xs),
+      onSelect(range) {
+        zoom = widen(range, alongRoute ? MIN_ZOOM.distance : MIN_ZOOM.time);
+        zoomAlongRoute = alongRoute;
+        hoverT = null;
+        stale = true;
+      },
+      onReset: resetZoom,
+    });
+  }
+
+  function resetZoom() {
+    zoom = null;
+    hoverT = null;
+    render();
   }
 
   function setOpen(open) {
@@ -129,9 +203,21 @@ export function createGraphs() {
     render();
   }
 
-  const close = () => setOpen(false);
+  function close() {
+    setOpen(false);
+    zoom = null;
+    pressed = false;
+    onHighlight([]);
+  }
 
   $('chart-close').onclick = close;
+  $('chart-reset').onclick = resetZoom;
+  $('chart-show').onclick = () => onShow(stretch, $('chart-panel').offsetHeight);
+  $('smooth').checked = prefs.smoothPower;
+  $('smooth').onchange = (e) => {
+    prefs.smoothPower = e.target.checked;
+    render();
+  };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', render);
 

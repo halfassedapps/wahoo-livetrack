@@ -27,6 +27,9 @@ export function createRideMap({ container, panel, onFollowChange }) {
 
   const routeLine = L.polyline([], { color: '#2f6bff', weight: 5, opacity: 0.55 }).addTo(map);
   const trackLine = L.polyline([], { color: '#ff4f2e', weight: 4, opacity: 0.95 }).addTo(map);
+  // The stretch picked on the graph: yellow on a dark edge, readable on any base map.
+  const selection = [{ color: '#111', weight: 10 }, { color: '#ffd400', weight: 5 }]
+    .map((style) => L.polyline([], { ...style, opacity: 1, interactive: false }).addTo(map));
   let rider = null;
   let riderLooks = null;
   let pins = [];
@@ -38,11 +41,12 @@ export function createRideMap({ container, panel, onFollowChange }) {
     onFollowChange(on);
   }
 
-  function fit(bounds) {
+  // `covered`: height of anything else lying over the bottom of the map.
+  function fit(bounds, covered = 0) {
     if (!bounds.isValid()) return;
     map.fitBounds(bounds, {
       paddingTopLeft: [40, 60],
-      paddingBottomRight: isPhone() ? [40, panel.offsetHeight + 24] : [panel.offsetWidth + 40, 40],
+      paddingBottomRight: isPhone() ? [40, (covered || panel.offsetHeight) + 24] : [panel.offsetWidth + 40, covered + 40],
       maxZoom: 16,
     });
   }
@@ -71,6 +75,15 @@ export function createRideMap({ container, panel, onFollowChange }) {
       // Swapping the icon rebuilds it, so only do that when the activity changes.
       if (activity !== riderLooks) { riderLooks = activity; rider.setIcon(RIDER_ICONS[activity]()); }
       if (follow) map.panTo(latlng, { animate: true });
+    },
+
+    setHighlight(coords) {
+      selection.forEach((line) => line.setLatLngs(coords));
+    },
+    // Asked for by the viewer, so Follow must not pull the map straight back.
+    showStretch(coords, covered) {
+      setFollow(false);
+      fit(L.latLngBounds(coords), covered);
     },
 
     setFollow,

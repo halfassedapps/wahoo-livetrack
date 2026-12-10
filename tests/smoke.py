@@ -105,6 +105,16 @@ def check_ended(browser, base):
     assert pg.inner_text('#updated').startswith('Finished ')
     assert pg.inner_text('#s-dist').startswith('5.3'), pg.inner_text('#s-dist')
     assert pg.locator('.rider-dot').count() == 1 and pg.locator('.rider').count() == 0
+    pg.click('[data-metric=hr]')
+    labels = lambda: pg.eval_on_selector_all('#chart-host svg > text:not(.y-label)', 'l => l.map(t => t.textContent)')
+    assert all(t.count(':') == 1 for t in labels()), labels()
+    box = pg.locator('#chart-host svg').bounding_box()
+    pg.mouse.move(box['x'] + box['width'] * 0.4, box['y'] + 60)
+    pg.mouse.down()
+    pg.mouse.move(box['x'] + box['width'] * 0.47, box['y'] + 60, steps=5)
+    pg.mouse.up()
+    pg.wait_for_selector('#chart-reset:not(.hidden)')
+    assert len(labels()) >= 3 and all(t.count(':') == 2 for t in labels()), f'close zoom needs seconds: {labels()}'
     assert not feed, 'a finished ride must not open the live feed'
     assert not errors, errors
     pg.close()
@@ -166,6 +176,16 @@ def check_feed(browser, base):
     push('/livetrack/abc', {'workout_state': 'completed'})
     assert badge() == 'Ended'
     pg.wait_for_selector('#route-row:not(.hidden)')  # a finished ride gets it back
+    pg.click('[data-metric=hr]')
+    box = pg.locator('#chart-host svg').bounding_box()
+    pg.mouse.move(box['x'] + box['width'] * 0.2, box['y'] + 60)
+    pg.mouse.down()
+    pg.mouse.move(box['x'] + box['width'] * 0.4, box['y'] + 60, steps=4)
+    push('/livetrack/abc', {'fit': [], 'workout_state': 'completed'})
+    pg.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + 60, steps=4)
+    pg.mouse.up()
+    pg.wait_for_selector('#chart-reset:not(.hidden)')
+    pg.click('#chart-close')
     before = len(loads)
     push('/livetrack/abc/commands', {'command': 'start_new_workout'})
     pg.wait_for_function("document.getElementById('state-badge').textContent === 'Live'")
@@ -216,6 +236,43 @@ def check_rider_and_graphs(browser, base):
             assert pg.is_visible('#chart-panel') and pg.locator('#chart-host path.series').count() == 1
         pg.close()
     print('ok rider markers and graphs')
+
+
+def check_zoom(pg, device):
+    """Starts with only the heart rate series plotted."""
+    path = lambda: pg.get_attribute('#chart-host path.series', 'd')
+    xs = lambda: pg.eval_on_selector_all('#chart-host svg > text:not(.y-label)', 'l => l.map(t => t.textContent)')
+    assert not pg.is_visible('#smooth-label'), 'smoothing only applies to power'
+    pg.click('#chart-choices button:has-text("Power")')
+    pg.click('#chart-choices button:has-text("Heart rate")')
+    rough, stat = path(), pg.inner_text('#chart-readings span')
+    pg.check('#smooth')
+    assert path() != rough and pg.inner_text('#chart-readings span') == stat, 'smooth the line, not the figures'
+    pg.uncheck('#smooth')
+    assert path() == rough
+    full = xs()
+    assert len(full) >= 3 and not pg.is_visible('#chart-reset'), full
+    box = pg.locator('#chart-host svg').bounding_box()
+    drag = lambda a, b: (pg.mouse.move(box['x'] + box['width'] * a, box['y'] + 60), pg.mouse.down(),
+                         pg.mouse.move(box['x'] + box['width'] * b, box['y'] + 60, steps=6), pg.mouse.up())
+    drag(0.3, 0.45)
+    pg.wait_for_selector('#chart-reset:not(.hidden)')
+    assert xs() != full and len(xs()) >= 2, (full, xs())
+    assert pg.is_visible('#chart-show')
+    pg.mouse.move(5, 5)
+    assert pg.inner_text('#chart-at').startswith('Zoomed: '), pg.inner_text('#chart-at')
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-{device}-zoom.png')
+    pg.click('#chart-show')
+    pg.wait_for_timeout(500)
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-{device}-shown.png')
+    pg.click('#chart-reset')
+    assert xs() == full and not pg.is_visible('#chart-reset')
+    drag(0.2, 0.8)
+    pg.wait_for_selector('#chart-reset:not(.hidden)')
+    pg.mouse.dblclick(box['x'] + box['width'] / 2, box['y'] + 60)
+    pg.wait_for_selector('#chart-reset', state='hidden')
+    pg.click('#chart-choices button:has-text("Heart rate")')
+    pg.click('#chart-choices button:has-text("Power")')
 
 
 def check(browser, base, mode, device, size):
@@ -276,6 +333,7 @@ def check(browser, base, mode, device, size):
     assert series() == 0 and pg.locator('#chart-readings .reading').count() == 0
     pg.click('[data-metric=hr]') if device == 'desktop' else choose('Heart rate')
     assert series() == 1
+    check_zoom(pg, device)
     pg.click('#chart-close')
     assert not pg.is_visible('#chart-panel')
 
