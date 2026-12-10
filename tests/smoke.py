@@ -91,7 +91,7 @@ def ended_page():
 
 
 def check_ended(browser, base):
-    pg = browser.new_page()
+    pg = browser.new_page(reduced_motion='reduce')
     errors, feed = [], []
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.on('request', lambda r: 'mb.test' in r.url and feed.append(r.url))
@@ -122,7 +122,7 @@ def check_ended(browser, base):
 
 
 def check_route_kept_after_end(browser, base):
-    pg = browser.new_page()
+    pg = browser.new_page(reduced_motion='reduce')
     live = mock_wahoo('normal')
     ended = ('<html><head><title>Wahoo | TEST RIDER</title></head><body><div data-channel="abc" data-live="true" '
              'data-route-id="" data-workout-state="completed" data-lat="39.1" data-lon="-84.5"></div>'
@@ -156,7 +156,7 @@ window.Faye = { Client: function () {
 
 
 def check_feed(browser, base):
-    pg = browser.new_page()
+    pg = browser.new_page(reduced_motion='reduce')
     errors, loads = [], []
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.on('request', lambda r: r.url.endswith('/users/live/t_testtoken') and loads.append(1))
@@ -185,7 +185,7 @@ def check_feed(browser, base):
     pg.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + 60, steps=4)
     pg.mouse.up()
     pg.wait_for_selector('#chart-reset:not(.hidden)')
-    pg.click('#chart-close')
+    pg.click('#chart-collapse')
     before = len(loads)
     push('/livetrack/abc/commands', {'command': 'start_new_workout'})
     pg.wait_for_function("document.getElementById('state-badge').textContent === 'Live'")
@@ -204,7 +204,7 @@ def check_stamped():
 
 
 def check_stuck_start(browser, base):
-    pg = browser.new_page()
+    pg = browser.new_page(reduced_motion='reduce')
     broken = []
     # The mismatch seen after a release: a script the page needs isn't usable.
     pg.route('**/js/ui/panel.js*', lambda r: r.fulfill(content_type='application/javascript', body='export const x = 1;')
@@ -224,7 +224,7 @@ def check_stuck_start(browser, base):
 
 def check_rider_and_graphs(browser, base):
     for mode, marker in [('normal', '.rider.riding'), ('paused', '.rider.resting'), ('coffee', '.rider.resting')]:
-        pg = browser.new_page()
+        pg = browser.new_page(reduced_motion='reduce')
         handler = mock_wahoo(mode)
         pg.route('https://www.wahooligan.com/**', handler)
         pg.route('https://cdn.wahooligan.com/**', handler)
@@ -275,8 +275,63 @@ def check_zoom(pg, device):
     pg.click('#chart-choices button:has-text("Power")')
 
 
+def check_drawers(browser, base):
+    pg = browser.new_page(reduced_motion='reduce', viewport={'width': 1280, 'height': 800})
+    errors = []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    handler = mock_wahoo('normal')
+    pg.route('https://www.wahooligan.com/**', handler)
+    pg.route('https://cdn.wahooligan.com/**', handler)
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#route-row:not(.hidden)')
+    gone = lambda sel: pg.wait_for_selector(sel, state='hidden')
+    here = lambda sel: pg.wait_for_selector(sel, state='visible')
+    series = lambda: pg.locator('#chart-host path.series').count()
+
+    assert not pg.is_visible('#chart-panel') and pg.is_visible('#graph-tab') and not pg.is_visible('#stats-tab')
+    pg.click('#graph-tab')
+    here('#chart-panel')
+    assert series() == 1, 'the tab opens with a first metric'
+    pg.click('#chart-choices button:has-text("Power")')
+    pg.click('#graph-tab')
+    gone('#chart-panel')
+    pg.click('#graph-tab')
+    here('#chart-panel')
+    assert series() == 2, 'series survive being put away'
+    pg.keyboard.press('Escape')
+    gone('#chart-panel')
+
+    pg.click('#stats-collapse')
+    gone('#stats')
+    pg.reload()
+    pg.wait_for_selector('#state-badge.live')
+    assert pg.is_visible('#stats-tab') and not pg.is_visible('#stats'), 'stays put away'
+    pg.click('#stats-tab')
+    here('#stats')
+
+    pg.set_viewport_size({'width': 390, 'height': 760})
+    pg.click('#graph-tab')
+    here('#chart-panel')
+    gone('#stats')
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-phone.png')
+    pg.click('#stats-tab')
+    here('#stats')
+    gone('#chart-panel')
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-phone-stats.png')
+    pg.set_viewport_size({'width': 1280, 'height': 800})
+    pg.click('#graph-tab')
+    pg.wait_for_timeout(400)
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-desktop.png')
+    pg.click('#stats-collapse')
+    pg.wait_for_timeout(400)
+    pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-docked.png')
+    assert not errors, errors
+    pg.close()
+    print('ok drawers')
+
+
 def check(browser, base, mode, device, size):
-    pg = browser.new_page(viewport={'width': size[0], 'height': size[1]})
+    pg = browser.new_page(reduced_motion='reduce', viewport={'width': size[0], 'height': size[1]})
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
     handler = mock_wahoo(mode)
@@ -334,8 +389,11 @@ def check(browser, base, mode, device, size):
     pg.click('[data-metric=hr]') if device == 'desktop' else choose('Heart rate')
     assert series() == 1
     check_zoom(pg, device)
-    pg.click('#chart-close')
-    assert not pg.is_visible('#chart-panel')
+    pg.click('#chart-collapse')
+    pg.wait_for_selector('#chart-panel', state='hidden')
+    if device == 'phone':
+        pg.click('#stats-tab')
+        pg.wait_for_selector('#stat-grid')
 
     pg.click('#btn-zoom')
     assert pg.locator('#zoom-menu button:visible').count() == 6
@@ -385,10 +443,11 @@ def main():
         check_stuck_start(browser, base)
         check_route_kept_after_end(browser, base)
         check_feed(browser, base)
+        check_drawers(browser, base)
         for mode in ['normal', 'paused', 'off', 'reverse']:
             for device, size in [('desktop', (1280, 800)), ('phone', (390, 760))]:
                 check(browser, base, mode, device, size)
-        landing = browser.new_page()
+        landing = browser.new_page(reduced_motion='reduce')
         landing.goto(base)
         for icon in landing.eval_on_selector_all('link[rel$=icon]', 'links => links.map(l => l.href)'):
             assert landing.request.get(icon).ok, icon + ' is missing'

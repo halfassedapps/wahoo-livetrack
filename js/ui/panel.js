@@ -1,7 +1,8 @@
 // The info box: Stats and Info tabs.
-import { $, h, show } from '../dom.js';
+import { $, h, isPhone, show } from '../dom.js';
 import { fmtDistance } from '../format.js';
 import { hasData } from '../model/ride.js';
+import { prefs } from '../prefs.js';
 import { createCueList } from './cues.js';
 import { INFO_TILES, STAT_TILES } from './tiles.js';
 
@@ -29,7 +30,7 @@ function updateRouteProgress({ route, match, records }) {
   $('route-text').textContent = `${fmtDistance(done)} of ${fmtDistance(route.total)} · ${fmtDistance(route.total - done)} to go${off}`;
 }
 
-export function createPanel({ onGraph }) {
+export function createPanel({ drawers, onGraph }) {
   const cues = createCueList();
   const tiles = [['stat-grid', STAT_TILES], ['info-grid', INFO_TILES]].flatMap(([grid, defs]) => {
     const built = defs.map((def) => buildTile(def, onGraph));
@@ -38,10 +39,17 @@ export function createPanel({ onGraph }) {
   });
   const tabs = [...document.querySelectorAll('[data-tab]')];
 
-  function setCollapsed(collapsed) {
-    $('stats').classList.toggle('collapsed', collapsed);
-    $('stats-toggle').setAttribute('aria-expanded', String(!collapsed));
-  }
+  drawers.add({
+    panel: $('stats'),
+    tab: $('stats-tab'),
+    button: $('stats-collapse'),
+    open: !prefs.statsHidden,
+    onChange(open) {
+      // On phones the graph closes it in passing; only remember it on wide screens.
+      if (!isPhone()) prefs.statsHidden = !open;
+      if (open) cues.scrollToNext();
+    },
+  });
 
   function showTab(name) {
     for (const tab of tabs) {
@@ -49,12 +57,10 @@ export function createPanel({ onGraph }) {
       tab.setAttribute('aria-selected', String(selected));
       show($('tab-' + tab.dataset.tab), selected);
     }
-    setCollapsed(false);
     cues.scrollToNext(); // can't scroll while hidden
   }
 
   for (const tab of tabs) tab.onclick = () => showTab(tab.dataset.tab);
-  $('stats-toggle').onclick = () => setCollapsed(!$('stats').classList.contains('collapsed'));
 
   return {
     update(view) {

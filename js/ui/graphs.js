@@ -1,4 +1,4 @@
-// The popup graph: pick any metrics and they are drawn together.
+// The graph drawer: pick any metrics and they are drawn together.
 import { $, h, show } from '../dom.js';
 import { convert, fmtClock, fmtDistance, fmtDuration, fmtElevation, formatConverted } from '../format.js';
 import { hasData } from '../model/ride.js';
@@ -106,9 +106,8 @@ function widen([lo, hi], least) {
 
 // onHighlight(coords): the stretch of track being selected or zoomed ([] for none).
 // onShow(coords, coveredPx): the viewer asked to see that stretch on the map.
-export function createGraphs({ onHighlight, onShow }) {
+export function createGraphs({ drawers, onHighlight, onShow }) {
   let view = null;
-  let isOpen = false;
   const selected = new Set();
   let hoverT = null;
   let zoom = null; // x range, in ms or route metres
@@ -117,6 +116,20 @@ export function createGraphs({ onHighlight, onShow }) {
   // Redrawing under a pressed pointer would lose the drag, so updates wait.
   let pressed = false;
   let stale = false;
+
+  const drawer = drawers.add({
+    panel: $('chart-panel'),
+    tab: $('graph-tab'),
+    button: $('chart-collapse'),
+    onChange(open) {
+      pressed = false;
+      if (!open || !view) return;
+      // Opened from the tab with nothing chosen yet: start with the first metric.
+      const first = Object.keys(GRAPHS).find((field) => hasData(view.records, field));
+      if (!selected.size && first) selected.add(first);
+      render();
+    },
+  });
 
   function renderChoices(records) {
     $('chart-choices').replaceChildren(...Object.entries(GRAPHS)
@@ -136,7 +149,7 @@ export function createGraphs({ onHighlight, onShow }) {
   }
 
   function render() {
-    if (!isOpen || !view) return;
+    if (!view) return;
     if (pressed) { stale = true; return; }
     stale = false;
     const { records, route, match } = view;
@@ -166,6 +179,8 @@ export function createGraphs({ onHighlight, onShow }) {
     show($('chart-show'), !!zoom);
     show($('chart-reset'), !!zoom);
     highlight(zoom, xs);
+    // Put away, only the highlighted stretch needs keeping up to date.
+    if (!drawer.isOpen()) return;
 
     drawChart($('chart-host'), series, {
       ...(alongRoute && routeAxis(route)),
@@ -194,12 +209,6 @@ export function createGraphs({ onHighlight, onShow }) {
     render();
   }
 
-  function setOpen(open) {
-    isOpen = open;
-    show($('chart-panel'), open);
-    $('viewer').classList.toggle('chart-open', open);
-  }
-
   function toggle(field) {
     if (!selected.delete(field)) selected.add(field);
     render();
@@ -208,20 +217,12 @@ export function createGraphs({ onHighlight, onShow }) {
   // From a stat tile: a closed graph starts with just that one; an open one adds it.
   function open(field) {
     if (!view || !hasData(view.records, field)) return;
-    if (!isOpen) { selected.clear(); hoverT = null; }
+    if (!drawer.isOpen()) { selected.clear(); hoverT = null; }
     selected.add(field);
-    setOpen(true);
-    render();
+    if (drawer.isOpen()) render();
+    else drawer.open(); // which draws it
   }
 
-  function close() {
-    setOpen(false);
-    zoom = null;
-    pressed = false;
-    onHighlight([]);
-  }
-
-  $('chart-close').onclick = close;
   $('chart-reset').onclick = resetZoom;
   $('chart-show').onclick = () => onShow(stretch, $('chart-panel').offsetHeight);
   $('smooth').checked = prefs.smoothPower;
@@ -229,7 +230,7 @@ export function createGraphs({ onHighlight, onShow }) {
     prefs.smoothPower = e.target.checked;
     render();
   };
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') drawer.close(); });
   window.addEventListener('resize', render);
 
   return {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 - 2026-12-09
+- The stats box slides away to a "Stats" tab on the right edge; the graph to a "Graph" tab along the bottom, which is
+  always there and keeps your series and zoom. The graph's close button is gone.
+- On phones the two tabs sit side by side and one panel is open at a time.
+
 ## 0.7.0 - 2026-12-09
 - Graphs: drag across to zoom in, with "Reset zoom" (or double-click). Time and distance labels get finer as you zoom,
   and average and max follow the zoomed stretch.

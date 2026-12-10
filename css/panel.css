@@ -8,7 +8,7 @@
 .tabs { display: flex; flex: 1; gap: 4px; }
 .tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid var(--line); color: var(--muted); padding: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.stats-toggle { display: none; }
+.stats.docked { transform: translateX(calc(100% + 24px)); }
 .cue-block { margin-top: 12px; }
 .cue-block label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .cue-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 190px; overflow-y: auto; font-size: 13px; position: relative; }
@@ -43,10 +43,8 @@
 }
 
 @media (max-width: 700px) {
-  .stats { left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; }
-  .stats-toggle { display: block; background: none; border: 0; color: var(--muted); padding: 6px 10px; font-size: 16px; }
-  .stats.collapsed .stats-toggle { transform: rotate(180deg); }
-  .stats.collapsed .stats-body { display: none; }
+  .stats { left: 8px; right: 8px; top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); width: auto; }
+  .stats.docked { transform: translateY(calc(100% + 80px)); }
   .stats-body { padding-top: 10px; }
   .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stat b { font-size: 17px; }
@@ -57,5 +55,4 @@
   .graphs-hint { display: none; }
     .route-row { margin-top: 8px; }
   .foot { margin-top: 8px; }
-  .chart-open .stats { visibility: hidden; }
 }

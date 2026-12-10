@@ -19,6 +19,42 @@ button { cursor: pointer; font: inherit; }
 .hidden { display: none !important; }
 .hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
 
+/* Panels over the map slide away to a tab on the nearest edge. */
+.stats, .chart-panel { transition: transform .2s ease; }
+/* Hidden only once it has slid out; shown again at once. */
+.stats.docked, .chart-panel.docked { visibility: hidden; transition: transform .2s ease, visibility 0s .2s; }
+.panel-collapse { background: none; border: 0; color: var(--text); padding: 2px 8px; font-size: 22px; line-height: 1; }
+.chart-collapse::before { content: "▾"; }
+.stats-collapse::before { content: "»"; }
+@media (prefers-reduced-motion: reduce) {
+  .stats, .chart-panel, .stats.docked, .chart-panel.docked { transition: none; }
+}
+.edge-tab {
+  position: absolute; z-index: 640; background: var(--surface); border: 1px solid var(--line); color: var(--text);
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+}
+.graph-tab { left: 50%; bottom: 0; transform: translateX(-50%); padding: 8px 18px; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.graph-tab::before { content: "▴ "; }
+.graph-tab[aria-expanded="true"]::before { content: "▾ "; }
+.stats-tab { right: 0; top: 56px; writing-mode: vertical-rl; padding: 16px 8px; border-right: 0; border-radius: 10px 0 0 10px; }
+.stats-tab::before { content: "« "; }
+.stats-tab[aria-expanded="true"] { display: none; }
+
+@media (max-width: 700px) {
+  .stats-collapse::before { content: "▾"; }
+  /* Two tabs side by side, always there to switch between. */
+  .edge-tab, .stats-tab[aria-expanded="true"] {
+    display: block; writing-mode: horizontal-tb; width: 50%; top: auto; bottom: 0; transform: none;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  }
+  .stats-tab { right: 50%; }
+  .stats-tab::before { content: "▴ "; }
+  .stats-tab[aria-expanded="true"]::before { content: "▾ "; }
+  .edge-tab[aria-expanded="true"] { background: var(--active); }
+  .graph-tab { left: 50%; }
+  .leaflet-bottom { bottom: 42px; }
+}
+
 /* Landing */
 .landing { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 100%; padding: 16px; }
 .card { background: var(--surface); padding: 28px; border-radius: var(--radius); width: min(560px, 100%); }

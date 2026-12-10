@@ -1,11 +1,12 @@
 /* Graphs */
 .chart-panel {
-  position: absolute; z-index: 650; left: 12px; right: 324px; bottom: 24px; max-width: 900px;
+  position: absolute; z-index: 650; left: 64px; right: 324px; bottom: 44px; max-width: 900px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
 }
 .chart-head { display: flex; align-items: flex-start; gap: 8px; }
+.chart-panel.docked { transform: translateY(calc(100% + 60px)); }
 .chart-choices { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-.chart-choices button, .chart-close, .chart-action { background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; padding: 4px 10px; }
+.chart-choices button, .chart-action { background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 12px; padding: 4px 10px; }
 .chart-choices button[aria-pressed="false"] { color: var(--muted); }
 .chart-choices button[aria-pressed="false"] .swatch { opacity: .3; }
 .chart-choices button[aria-pressed="true"] { background: var(--active); border-color: #6a7180; }
@@ -29,5 +30,5 @@
 
 @media (max-width: 700px) {
   .chart-host { height: 170px; }
-  .chart-panel { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .chart-panel { left: 8px; right: 8px; bottom: calc(48px + env(safe-area-inset-bottom)); }
 }

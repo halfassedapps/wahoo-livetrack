@@ -20,6 +20,9 @@ const RIDER_ICONS = {
   off: () => icon('rider-dot', 18),
 };
 
+// A panel that has been put away covers nothing.
+const shown = (panel) => (panel.classList.contains('docked') ? { offsetWidth: 0, offsetHeight: 0 } : panel);
+
 // `panel` is the element overlaying the map, which fitted views stay clear of.
 export function createRideMap({ container, panel, onFollowChange }) {
   const map = L.map(container, { zoomControl: false, preferCanvas: true, zoomSnap: 0.25 }).setView([39.5, -98.35], 4);
@@ -46,7 +49,8 @@ export function createRideMap({ container, panel, onFollowChange }) {
     if (!bounds.isValid()) return;
     map.fitBounds(bounds, {
       paddingTopLeft: [40, 60],
-      paddingBottomRight: isPhone() ? [40, (covered || panel.offsetHeight) + 24] : [panel.offsetWidth + 40, covered + 40],
+      paddingBottomRight: isPhone() ? [40, (covered || shown(panel).offsetHeight) + 70]
+        : [shown(panel).offsetWidth + 40, covered + 40],
       maxZoom: 16,
     });
   }

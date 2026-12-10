@@ -5,6 +5,7 @@ import { setMetric } from './format.js';
 import { hasPosition, riderActivity } from './model/rider.js';
 import { prefs } from './prefs.js';
 import { createSession } from './session.js';
+import { createDrawerGroup } from './ui/drawer.js';
 import { createGraphs } from './ui/graphs.js';
 import { createHeader } from './ui/header.js';
 import { showLanding } from './ui/landing.js';
@@ -13,16 +14,18 @@ import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 
 // All the on-screen components, updated together from one session snapshot.
 function createScreen() {
   const header = createHeader();
+  const drawers = createDrawerGroup();
   const graphs = createGraphs({
+    drawers,
     onHighlight: (coords) => map.setHighlight(coords),
     onShow: (coords, covered) => map.showStretch(coords, covered),
   });
-  const panel = createPanel({ onGraph: graphs.open });
+  const panel = createPanel({ drawers, onGraph: graphs.open });
   const map = createRideMap({ container: 'map', panel: $('stats'), onFollowChange: showFollow });
   wireMapControls(map);
   wireLogo();
