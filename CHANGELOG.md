@@ -4,7 +4,7 @@
 - Graphs: drag across to zoom in, with "Reset zoom" (or double-click). Time and distance labels get finer as you zoom,
   and average and max follow the zoomed stretch.
 - The stretch being selected or zoomed is highlighted on the map; "Show on map" frames it.
-- Optional 30 s smoothing for the power line.
+- Optional smoothing for the power line, lighter the further you zoom in.
 
 ## 0.6.1 - 2026-12-08
 - Bike icon beside the rider's name; hover or tap it for the full badge.

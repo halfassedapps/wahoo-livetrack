@@ -23,7 +23,7 @@ export function samples(records, field, quantity, xs) {
 }
 
 // Rolling average over `windowMs` of time, centred on each sample.
-export function smooth(list, windowMs) {
+function rollingAverage(list, windowMs) {
   const half = windowMs / 2;
   let from = 0, to = 0, sum = 0;
   return list.map((s) => {
@@ -32,6 +32,10 @@ export function smooth(list, windowMs) {
     return { ...s, v: sum / (to - from) };
   });
 }
+
+// Averaging twice at half the width weights nearby samples most, which avoids the
+// straight ramps and flat tops of a single rolling average.
+export const smooth = (list, windowMs) => rollingAverage(rollingAverage(list, windowMs / 2), windowMs / 2);
 
 export const inRange = (x, [lo, hi]) => x != null && x >= lo && x <= hi;
 

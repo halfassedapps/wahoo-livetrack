@@ -169,7 +169,7 @@ function timeExtent(series) {
   return times.length && range[1] > range[0] ? range : null;
 }
 
-// series: [{ key, color, zero, points: [{t, v}] sorted by t }]
+// series: [{ key, color, zero, points: [{t, v}] sorted by t, scale: points the y range fits }]
 // backdrop: { points, key, toAxis } is shaded context. If the series named `key` is
 // plotted, the two share its scale (toAxis converts backdrop values to its units).
 // t is a timestamp unless domain/ticks say otherwise; zoom narrows the x range.
@@ -180,7 +180,8 @@ export function drawChart(host, series, opts) {
   host.textContent = '';
   const width = host.clientWidth, height = host.clientHeight;
   const clip = (points) => (zoom ? windowed(points, zoom) : points);
-  const fitted = series.map((s) => ({ ...s, points: fitToWidth(clip(s.points), width, zoom || domain) }));
+  const fit = (points) => fitToWidth(clip(points), width, zoom || domain);
+  const fitted = series.map((s) => ({ ...s, points: fit(s.points), scale: fit(s.scale) }));
   const span = zoom || domain || timeExtent(fitted);
   if (!span) { host.textContent = series.length ? 'Not enough data yet.' : 'Choose something to graph.'; return; }
 
@@ -189,7 +190,7 @@ export function drawChart(host, series, opts) {
   const shared = backdrop && fitted.find((s) => s.key === backdrop.key);
   const onAxis = shared ? backdrop.points.map((p) => ({ t: p.t, v: backdrop.toAxis(p.v) })) : null;
   const plotted = fitted.map((s) => {
-    const values = valueTicks(s === shared ? s.points.concat(onAxis) : s.points, s.zero);
+    const values = valueTicks(s === shared ? s.scale.concat(onAxis) : s.scale, s.zero);
     return { ...s, ticks: values, y: valueScale(f, values) };
   });
 

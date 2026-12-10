@@ -8,7 +8,9 @@ import { prefs } from '../prefs.js';
 import { distanceTicks } from './axis.js';
 import { drawChart } from './chart.js';
 
-const SMOOTH_MS = 30000;
+// Smoothing spans this much of the graph's width, so it stays light when zoomed in.
+const SMOOTH_PX = 8;
+const MIN_SMOOTH_MS = 5000;
 // Narrowest zoom: any closer and there is nothing to see.
 const MIN_ZOOM = { time: 30000, distance: 150 };
 
@@ -24,19 +26,28 @@ const GRAPHS = {
 
 const swatch = (color) => h('i', { className: 'swatch', attrs: { style: `background:${color}` } });
 
+// Milliseconds of riding covered by SMOOTH_PX of a graph `width` pixels wide.
+function smoothingWindow(list, width) {
+  const span = list.length ? list.at(-1).time - list[0].time : 0;
+  return Math.max(MIN_SMOOTH_MS, (span * SMOOTH_PX) / width);
+}
+
 // A metric ready to draw. Average and max come from the raw samples inside the
 // zoomed range, so smoothing never changes them.
-function buildSeries(records, field, xs, { zoom, smoothing }) {
+function buildSeries(records, field, xs, { zoom, smoothWidth }) {
   const { quantity, color, zero } = GRAPHS[field];
   const raw = samples(records, field, quantity, xs);
-  const shown = smoothing ? smooth(raw, smoothing) : raw;
   const visible = (list) => (zoom ? list.filter((p) => inRange(p.x, zoom)) : list);
+  const shown = smoothWidth ? smooth(raw, smoothingWindow(visible(raw), smoothWidth)) : raw;
+  const toPoints = (list) => list.filter((p) => p.x != null).map((p) => ({ t: p.x, v: p.v }));
   const { average, max } = stats(visible(raw));
   return {
     key: field,
     color,
     zero,
-    points: shown.filter((p) => p.x != null).map((p) => ({ t: p.x, v: p.v })),
+    points: toPoints(shown),
+    // The scale comes from the unsmoothed line, so toggling doesn't move it.
+    scale: toPoints(raw),
     latest: stats(visible(shown)).latest,
     average,
     max,
@@ -140,7 +151,7 @@ export function createGraphs({ onHighlight, onShow }) {
       .filter((field) => selected.has(field) && hasData(records, field))
       .map((field) => buildSeries(records, field, xs, {
         zoom,
-        smoothing: field === 'power' && prefs.smoothPower ? SMOOTH_MS : 0,
+        smoothWidth: field === 'power' && prefs.smoothPower ? $('chart-host').clientWidth : 0,
       }));
     const showReading = (reading) => {
       hoverT = reading ? reading.t : null;
