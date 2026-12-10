@@ -45,6 +45,17 @@ export function stats(list) {
   return list.length ? { average: sum / list.length, max, latest: list.at(-1).v } : { average: null, max: null, latest: null };
 }
 
+// The record with a position whose x is closest to `x`, or null.
+export function nearestRecord(records, xs, x) {
+  let best = null, gap = Infinity;
+  records.forEach((r, i) => {
+    if (xs[i] == null || r.lat == null || r.lon == null || Math.abs(xs[i] - x) >= gap) return;
+    best = r;
+    gap = Math.abs(xs[i] - x);
+  });
+  return best;
+}
+
 // First and last record times inside an x range, or null.
 export function timeSpan(records, xs, range) {
   let first = null, last = null;

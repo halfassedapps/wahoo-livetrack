@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.1 - 2026-12-09
+- Fix: after the graph was moved or resized, its lines could be drawn past the edge of the panel.
+
+## 0.9.0 - 2026-12-09
+- Open panels can be dragged by their top edge on a computer; double-click the grip to put one back.
+- A dot on the map follows your pointer (or finger) along the graph.
+- On a computer the "Graph" tab hides while the graph is open, and the graph now opens by default across the full
+  width. Drag its top edge to resize it, or any edge or corner once moved.
+- One double-arrow style for collapse and expand.
+- Panel positions and sizes are remembered per ride; a new ride link starts with the defaults.
+
 ## 0.8.0 - 2026-12-09
 - The stats box slides away to a "Stats" tab on the right edge; the graph to a "Graph" tab along the bottom, which is
   always there and keeps your series and zoom. The graph's close button is gone.

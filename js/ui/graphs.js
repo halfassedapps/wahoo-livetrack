@@ -1,12 +1,14 @@
 // The graph drawer: pick any metrics and they are drawn together.
-import { $, h, show } from '../dom.js';
+import { $, h, isPhone, show } from '../dom.js';
 import { convert, fmtClock, fmtDistance, fmtDuration, fmtElevation, formatConverted } from '../format.js';
 import { hasData } from '../model/ride.js';
 import { hasPosition } from '../model/rider.js';
-import { inRange, samples, smooth, stats, timeSpan, xPositions } from '../model/series.js';
+import { inRange, nearestRecord, samples, smooth, stats, timeSpan, xPositions } from '../model/series.js';
 import { prefs } from '../prefs.js';
 import { distanceTicks } from './axis.js';
 import { drawChart } from './chart.js';
+import { makeDraggable } from './draggable.js';
+import { makeResizable } from './resizable.js';
 
 // Smoothing spans this much of the graph's width, so it stays light when zoomed in.
 const SMOOTH_PX = 8;
@@ -104,32 +106,58 @@ function widen([lo, hi], least) {
   return [lo - pad, hi + pad];
 }
 
+const sizeOf = (node) => `${node.clientWidth}x${node.clientHeight}`;
+
 // onHighlight(coords): the stretch of track being selected or zoomed ([] for none).
-// onShow(coords, coveredPx): the viewer asked to see that stretch on the map.
-export function createGraphs({ drawers, onHighlight, onShow }) {
+// onShow(coords): the viewer asked to see that stretch on the map.
+// onPoint(latlng | null): where the rider was at the point being read.
+export function createGraphs({ drawers, onHighlight, onPoint, onShow }) {
   let view = null;
   const selected = new Set();
   let hoverT = null;
   let zoom = null; // x range, in ms or route metres
   let zoomAlongRoute = false;
   let stretch = []; // track coordinates of the selection
+  let chosen = false; // until then the graph shows a default metric
+  let drawnSize = ''; // of the drawing area, at the last draw
   // Redrawing under a pressed pointer would lose the drag, so updates wait.
   let pressed = false;
   let stale = false;
 
-  const drawer = drawers.add({
-    panel: $('chart-panel'),
+  const panel = $('chart-panel');
+  let drawer = null; // set below; the drag code asks about it while setting up
+  // Height of the bottom of the map hidden by a docked graph.
+  const coveredHeight = () => (drawer?.isOpen() && !panel.classList.contains('moved')
+    ? panel.offsetParent.clientHeight - panel.offsetTop : 0);
+  const updateCover = () => $('viewer').style.setProperty('--graph-cover', `${coveredHeight()}px`);
+
+  const mover = makeDraggable({
+    id: 'chart', panel, handle: panel.querySelector('.chart-head'), floatWidth: 900, onPlace: () => { updateCover(); },
+  });
+  const sizer = makeResizable({
+    panel,
+    content: $('chart-host'),
+    move: mover.move,
+    onResize(height, done) { if (done) prefs.graphHeight = height; },
+  });
+  sizer.restore(prefs.graphHeight);
+
+  // Open by default where there's room for it beside the stats.
+  drawer = drawers.add({
+    panel,
     tab: $('graph-tab'),
     button: $('chart-collapse'),
+    open: !isPhone() && !prefs.graphHidden,
     onChange(open) {
       pressed = false;
-      if (!open || !view) return;
-      // Opened from the tab with nothing chosen yet: start with the first metric.
-      const first = Object.keys(GRAPHS).find((field) => hasData(view.records, field));
-      if (!selected.size && first) selected.add(first);
-      render();
+      // On phones the stats close it in passing; only remember it on wide screens.
+      if (!isPhone()) prefs.graphHidden = !open;
+      updateCover();
+      if (!open) onPoint(null);
+      else render();
     },
   });
+  new ResizeObserver(updateCover).observe(panel);
 
   function renderChoices(records) {
     $('chart-choices').replaceChildren(...Object.entries(GRAPHS)
@@ -153,6 +181,8 @@ export function createGraphs({ drawers, onHighlight, onShow }) {
     if (pressed) { stale = true; return; }
     stale = false;
     const { records, route, match } = view;
+    const first = Object.keys(GRAPHS).find((field) => hasData(records, field));
+    if (drawer.isOpen() && !chosen && !selected.size && first) selected.add(first);
     renderChoices(records);
 
     const alongRoute = !!match && route.alt.some((a) => a != null);
@@ -168,6 +198,9 @@ export function createGraphs({ drawers, onHighlight, onShow }) {
       }));
     const showReading = (reading) => {
       hoverT = reading ? reading.t : null;
+      const has = reading && Object.values(reading.values).some((v) => v != null);
+      const at = has ? nearestRecord(records, xs, reading.t) : null;
+      onPoint(at ? [at.lat, at.lon] : null);
       $('chart-readings').replaceChildren(...series.map((s) => legendItem(s, reading)));
       $('chart-at').textContent = series.length ? readingPlace(reading, alongRoute, zoom) : '';
     };
@@ -182,6 +215,7 @@ export function createGraphs({ drawers, onHighlight, onShow }) {
     // Put away, only the highlighted stretch needs keeping up to date.
     if (!drawer.isOpen()) return;
 
+    drawnSize = sizeOf($('chart-host'));
     drawChart($('chart-host'), series, {
       ...(alongRoute && routeAxis(route)),
       zoom,
@@ -210,31 +244,35 @@ export function createGraphs({ drawers, onHighlight, onShow }) {
   }
 
   function toggle(field) {
+    chosen = true;
     if (!selected.delete(field)) selected.add(field);
     render();
   }
 
-  // From a stat tile: a closed graph starts with just that one; an open one adds it.
+  // From a stat tile: a closed or untouched graph shows just that one; otherwise it's added.
   function open(field) {
     if (!view || !hasData(view.records, field)) return;
-    if (!drawer.isOpen()) { selected.clear(); hoverT = null; }
+    if (!drawer.isOpen() || !chosen) { selected.clear(); hoverT = null; }
+    chosen = true;
     selected.add(field);
     if (drawer.isOpen()) render();
     else drawer.open(); // which draws it
   }
 
   $('chart-reset').onclick = resetZoom;
-  $('chart-show').onclick = () => onShow(stretch, $('chart-panel').offsetHeight);
+  $('chart-show').onclick = () => onShow(stretch);
   $('smooth').checked = prefs.smoothPower;
   $('smooth').onchange = (e) => {
     prefs.smoothPower = e.target.checked;
     render();
   };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') drawer.close(); });
-  window.addEventListener('resize', render);
+  // Redraw to fit, however the size came to change: window, drag, edges or dock.
+  new ResizeObserver(() => { if (sizeOf($('chart-host')) !== drawnSize) render(); }).observe($('chart-host'));
 
   return {
     open,
+    coveredHeight,
     update(next) { view = next; render(); },
   };
 }

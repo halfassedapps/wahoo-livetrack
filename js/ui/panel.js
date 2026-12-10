@@ -4,6 +4,7 @@ import { fmtDistance } from '../format.js';
 import { hasData } from '../model/ride.js';
 import { prefs } from '../prefs.js';
 import { createCueList } from './cues.js';
+import { makeDraggable } from './draggable.js';
 import { INFO_TILES, STAT_TILES } from './tiles.js';
 
 function buildTile(def, onGraph) {
@@ -39,6 +40,7 @@ export function createPanel({ drawers, onGraph }) {
   });
   const tabs = [...document.querySelectorAll('[data-tab]')];
 
+  makeDraggable({ id: 'stats', panel: $('stats'), handle: $('stats').querySelector('.stats-head') });
   drawers.add({
     panel: $('stats'),
     tab: $('stats-tab'),

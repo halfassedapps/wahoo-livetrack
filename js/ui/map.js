@@ -24,7 +24,8 @@ const RIDER_ICONS = {
 const shown = (panel) => (panel.classList.contains('docked') ? { offsetWidth: 0, offsetHeight: 0 } : panel);
 
 // `panel` is the element overlaying the map, which fitted views stay clear of.
-export function createRideMap({ container, panel, onFollowChange }) {
+// `coveredBottom()` is how much of the map's foot the graph hides.
+export function createRideMap({ container, panel, coveredBottom, onFollowChange }) {
   const map = L.map(container, { zoomControl: false, preferCanvas: true, zoomSnap: 0.25 }).setView([39.5, -98.35], 4);
   addControls(map);
 
@@ -33,6 +34,8 @@ export function createRideMap({ container, panel, onFollowChange }) {
   // The stretch picked on the graph: yellow on a dark edge, readable on any base map.
   const selection = [{ color: '#111', weight: 10 }, { color: '#ffd400', weight: 5 }]
     .map((style) => L.polyline([], { ...style, opacity: 1, interactive: false }).addTo(map));
+  // Follows the pointer along the graph.
+  const pointer = L.marker([0, 0], { icon: icon('scrub-dot', 18), interactive: false, zIndexOffset: 1100 });
   let rider = null;
   let riderLooks = null;
   let pins = [];
@@ -44,13 +47,15 @@ export function createRideMap({ container, panel, onFollowChange }) {
     onFollowChange(on);
   }
 
-  // `covered`: height of anything else lying over the bottom of the map.
-  function fit(bounds, covered = 0) {
+  function fit(bounds) {
     if (!bounds.isValid()) return;
+    // Never reserve so much that there's nothing left to fit into.
+    const covered = Math.min(coveredBottom(), map.getSize().y * 0.6);
     map.fitBounds(bounds, {
       paddingTopLeft: [40, 60],
-      paddingBottomRight: isPhone() ? [40, (covered || shown(panel).offsetHeight) + 70]
-        : [shown(panel).offsetWidth + 40, covered + 40],
+      // A panel dragged out of its corner could be anywhere, so no room is kept for it.
+      paddingBottomRight: isPhone() ? [40, (covered || shown(panel).offsetHeight + 50) + 20]
+        : [panel.classList.contains('moved') ? 40 : shown(panel).offsetWidth + 40, covered + 40],
       maxZoom: 16,
     });
   }
@@ -81,13 +86,18 @@ export function createRideMap({ container, panel, onFollowChange }) {
       if (follow) map.panTo(latlng, { animate: true });
     },
 
+    setPointer(latlng) {
+      if (latlng) pointer.setLatLng(latlng).addTo(map);
+      else pointer.remove();
+    },
+
     setHighlight(coords) {
       selection.forEach((line) => line.setLatLngs(coords));
     },
     // Asked for by the viewer, so Follow must not pull the map straight back.
-    showStretch(coords, covered) {
+    showStretch(coords) {
       setFollow(false);
-      fit(L.latLngBounds(coords), covered);
+      fit(L.latLngBounds(coords));
     },
 
     setFollow,

@@ -14,7 +14,7 @@ import { createRideMap } from './ui/map.js';
 import { showFollow, wireMapControls } from './ui/map-controls.js';
 import { createPanel } from './ui/panel.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.1';
 
 // All the on-screen components, updated together from one session snapshot.
 function createScreen() {
@@ -23,10 +23,11 @@ function createScreen() {
   const graphs = createGraphs({
     drawers,
     onHighlight: (coords) => map.setHighlight(coords),
-    onShow: (coords, covered) => map.showStretch(coords, covered),
+    onPoint: (latlng) => map.setPointer(latlng),
+    onShow: (coords) => map.showStretch(coords),
   });
   const panel = createPanel({ drawers, onGraph: graphs.open });
-  const map = createRideMap({ container: 'map', panel: $('stats'), onFollowChange: showFollow });
+  const map = createRideMap({ container: 'map', panel: $('stats'), coveredBottom: graphs.coveredHeight, onFollowChange: showFollow });
   wireMapControls(map);
   wireLogo();
 
@@ -52,6 +53,7 @@ function chooseUnits(metric) {
 
 function startViewer(token) {
   show($('viewer'), true);
+  prefs.startLayout(token);
   const screen = createScreen();
   let needsFit = true;
   const render = () => screen.render(session.snapshot());

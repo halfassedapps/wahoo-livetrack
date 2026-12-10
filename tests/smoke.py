@@ -288,38 +288,132 @@ def check_drawers(browser, base):
     here = lambda sel: pg.wait_for_selector(sel, state='visible')
     series = lambda: pg.locator('#chart-host path.series').count()
 
-    assert not pg.is_visible('#chart-panel') and pg.is_visible('#graph-tab') and not pg.is_visible('#stats-tab')
+    here('#chart-panel')
+    assert not pg.is_visible('#graph-tab') and not pg.is_visible('#stats-tab')
+    assert series() == 1, 'opens by default with a first metric'
+    box = lambda sel: pg.locator(sel).bounding_box()
+    full = box('#chart-panel')
+    assert full['x'] == 0 and full['width'] == 1280 and abs(full['y'] + full['height'] - 800) < 1, full
+    clear = lambda a, b_: box(a)['y'] + box(a)['height'] <= box(b_)['y'] + 1
+    assert clear('.leaflet-control-attribution', '#chart-panel') and clear('#stats', '#chart-panel'), 'nothing is hidden under it'
+    pg.click('#chart-choices button:has-text("Power")')
+    pg.click('#chart-collapse')
+    gone('#chart-panel')
+    pg.reload()
+    pg.wait_for_selector('#state-badge.live')
+    assert not pg.is_visible('#chart-panel'), 'stays put away'
     pg.click('#graph-tab')
     here('#chart-panel')
-    assert series() == 1, 'the tab opens with a first metric'
     pg.click('#chart-choices button:has-text("Power")')
-    pg.click('#graph-tab')
+    assert series() == 2
+    pg.click('#chart-collapse')
     gone('#chart-panel')
     pg.click('#graph-tab')
     here('#chart-panel')
     assert series() == 2, 'series survive being put away'
-    pg.keyboard.press('Escape')
-    gone('#chart-panel')
 
-    pg.click('#stats-collapse')
-    gone('#stats')
+    def pull(sel, dx, dy):
+        r = box(sel)
+        x, y = r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.mouse.move(x + dx, y + dy, steps=6)
+        pg.mouse.up()
+
+    was = box('#chart-host')['height']
+    pull('[data-edge=n]', 0, -80)
+    assert abs(box('#chart-host')['height'] - was - 80) < 2 and abs(box('#chart-host svg')['height'] - was - 80) < 2
+    assert clear('#stats', '#chart-panel')
+    pull('[data-edge=n]', 0, 80)
+    assert not pg.is_visible('[data-edge=e]'), 'docked: only the top edge'
+
+    # reading the graph marks that spot on the map
+    plot = pg.locator('#chart-host svg').bounding_box()
+    pg.mouse.move(plot['x'] + plot['width'] * 0.1, plot['y'] + 60)
+    first = pg.locator('.scrub-dot').bounding_box()
+    pg.mouse.move(plot['x'] + plot['width'] * 0.3, plot['y'] + 60)
+    assert pg.locator('.scrub-dot').bounding_box() != first
+    pg.mouse.move(5, 5)
+    assert pg.locator('.scrub-dot').count() == 0
+
+    docked = {sel: box(sel) for sel in ['#stats', '#chart-panel']}
+
+    def fits():
+        pg.wait_for_timeout(100)  # the redraw follows the size change by a frame
+        wide = lambda sel: pg.eval_on_selector(sel, 'e => e.getBoundingClientRect().width')
+        assert abs(wide('#chart-host svg') - wide('#chart-host')) < 2, (wide('#chart-host svg'), wide('#chart-host'))
+
+    drag = lambda sel, dx, dy: pull(sel + ' .grip', dx, dy)
+    drag('#stats', -300, 100)
+    after = box('#stats')
+    assert abs(after['x'] - docked['#stats']['x'] + 300) < 2 and abs(after['y'] - docked['#stats']['y'] - 100) < 2, after
+    drag('#chart-panel', 100, -200)
+    loose = box('#chart-panel')
+    fits()
+    assert loose['width'] == 900 and abs(loose['y'] - docked['#chart-panel']['y'] + 200) < 2, loose
+    near = lambda a, b_: abs(a - b_) < 2
+    pull('[data-edge=se]', -100, 40)
+    sized = box('#chart-panel')
+    assert near(sized['width'], 800) and near(sized['height'], loose['height'] + 40), sized
+    fits()
+    pull('[data-edge=w]', 60, 0)
+    sized = box('#chart-panel')
+    assert near(sized['width'], 740) and near(sized['x'], loose['x'] + 60), sized
+    fits()
+    pull('[data-edge=e]', -40, 0)
+    assert near(box('#chart-panel')['width'], 700)
+    top = box('#chart-panel')
+    pull('[data-edge=n]', 0, -30)
+    sized = box('#chart-panel')
+    assert near(sized['y'], top['y'] - 30) and near(sized['y'] + sized['height'], top['y'] + top['height']), (top, sized)
+    pg.click('#chart-collapse')
+    gone('#chart-panel')
+    pg.click('#graph-tab')
+    here('#chart-panel')
+    assert box('#chart-panel') == sized, 'reopens as it was left'
+    fits()
+    pg.dblclick('#chart-panel .grip')
+    assert box('#chart-panel')['width'] == 1280, 'double-click puts it back'
+    fits()
+    pg.set_viewport_size({'width': 1000, 'height': 800})
+    fits()
+    pg.set_viewport_size({'width': 1280, 'height': 800})
+    drag('#stats', -3000, -3000)
+    assert box('#stats')['x'] == 8 and box('#stats')['y'] == 8, ('a panel stays on screen', box('#stats'))
+    pg.dblclick('#stats .grip')
+    assert abs(box('#stats')['x'] - docked['#stats']['x']) < 2
+    # the same ride keeps its layout; a different one starts from the defaults
+    drag('#stats', -300, 100)
+    moved = box('#stats')
     pg.reload()
     pg.wait_for_selector('#state-badge.live')
-    assert pg.is_visible('#stats-tab') and not pg.is_visible('#stats'), 'stays put away'
-    pg.click('#stats-tab')
-    here('#stats')
+    assert box('#stats') == moved
+    pg.goto(base + '?t=t_anotherride')
+    pg.wait_for_selector('#state-badge.live')
+    here('#chart-panel')
+    assert box('#stats')['x'] == docked['#stats']['x'] and box('#chart-panel')['width'] == 1280, 'new ride, default layout'
+    pg.goto(base + '?t=t_testtoken')
+    pg.wait_for_selector('#route-row:not(.hidden)')
+    drag('#stats', -300, 100)  # left moved, to check phones ignore it
+    pg.keyboard.press('Escape')
+    gone('#chart-panel')
 
     pg.set_viewport_size({'width': 390, 'height': 760})
     pg.click('#graph-tab')
     here('#chart-panel')
     gone('#stats')
+    assert not pg.is_visible('#stats .grip') and pg.is_visible('#graph-tab'), 'phones keep panels put and both tabs'
     pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-phone.png')
     pg.click('#stats-tab')
     here('#stats')
     gone('#chart-panel')
     pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-phone-stats.png')
     pg.set_viewport_size({'width': 1280, 'height': 800})
-    pg.click('#graph-tab')
+    pg.wait_for_timeout(200)
+    if not pg.is_visible('#chart-panel'):
+        pg.click('#graph-tab')
+    box_ = pg.locator('#chart-host svg').bounding_box()
+    pg.mouse.move(box_['x'] + box_['width'] * 0.25, box_['y'] + 60)
     pg.wait_for_timeout(400)
     pg.screenshot(path=f'{tempfile.gettempdir()}/smoke-drawers-desktop.png')
     pg.click('#stats-collapse')

@@ -1,8 +1,30 @@
 /* Graphs */
 .chart-panel {
-  position: absolute; z-index: 650; left: 64px; right: 324px; bottom: 44px; max-width: 900px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+  position: absolute; z-index: 650; left: 0; right: 0; bottom: 0;
+  background: var(--surface); border: 1px solid var(--line); border-width: 1px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0; padding: 8px 12px;
 }
+.chart-panel.moved { border-width: 1px; border-radius: var(--radius); }
+/* Grabbable borders: each handle straddles its edge and lights up on hover. */
+.resize-edge { position: absolute; display: none; touch-action: none; }
+.resize-edge[data-edge="n"], .chart-panel.moved .resize-edge { display: block; }
+.resize-edge[data-edge="n"], .resize-edge[data-edge="s"] { left: 10px; right: 10px; height: 10px; cursor: ns-resize; }
+.resize-edge[data-edge="e"], .resize-edge[data-edge="w"] { top: 10px; bottom: 10px; width: 10px; cursor: ew-resize; }
+.resize-edge[data-edge="n"] { top: -5px; }
+.resize-edge[data-edge="s"] { bottom: -5px; }
+.resize-edge[data-edge="w"] { left: -5px; }
+.resize-edge[data-edge="e"] { right: -5px; }
+.resize-edge[data-edge="nw"], .resize-edge[data-edge="ne"], .resize-edge[data-edge="sw"], .resize-edge[data-edge="se"] { width: 16px; height: 16px; }
+.resize-edge[data-edge="nw"] { top: -5px; left: -5px; cursor: nwse-resize; }
+.resize-edge[data-edge="se"] { bottom: -5px; right: -5px; cursor: nwse-resize; }
+.resize-edge[data-edge="ne"] { top: -5px; right: -5px; cursor: nesw-resize; }
+.resize-edge[data-edge="sw"] { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.resize-edge::after { content: ""; position: absolute; border-radius: 2px; }
+.resize-edge:hover::after, .resize-edge:active::after { background: var(--accent); }
+.resize-edge[data-edge="n"]::after, .resize-edge[data-edge="s"]::after { left: 0; right: 0; top: 3px; height: 3px; }
+.resize-edge[data-edge="e"]::after, .resize-edge[data-edge="w"]::after { top: 0; bottom: 0; left: 3px; width: 3px; }
+/* A visible hint that the docked graph can be pulled taller. */
+.chart-panel:not(.moved)::before { content: ""; position: absolute; top: 3px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--line); }
 .chart-head { display: flex; align-items: flex-start; gap: 8px; }
 .chart-panel.docked { transform: translateY(calc(100% + 60px)); }
 .chart-choices { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
@@ -11,14 +33,15 @@
 .chart-choices button[aria-pressed="false"] .swatch { opacity: .3; }
 .chart-choices button[aria-pressed="true"] { background: var(--active); border-color: #6a7180; }
 .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
-.chart-readings { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
+.chart-info { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 24px; margin-top: 6px; }
+.chart-readings { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .reading label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .reading b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
 .reading span { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.chart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; margin: 4px 0 2px; }
+.chart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; flex: 1 1 320px; }
 .chart-at { flex: 1 1 200px; font-size: 12px; color: var(--muted); }
 .chart-smooth { display: flex; align-items: center; gap: 5px; font-size: 12px; }
-.chart-host { height: 200px; color: var(--muted); font-size: 13px; }
+.chart-host { height: min(var(--content-height, 150px), calc(100vh - 220px)); overflow: hidden; color: var(--muted); font-size: 13px; }
 .chart-host svg { display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
 .chart-host .selection { fill: var(--text); opacity: .14; pointer-events: none; }
 .chart-host text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -29,6 +52,5 @@
 .chart-host .dot { stroke: var(--surface); stroke-width: 2; }
 
 @media (max-width: 700px) {
-  .chart-host { height: 170px; }
-  .chart-panel { left: 8px; right: 8px; bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .chart-panel { bottom: calc(42px + env(safe-area-inset-bottom)); }
 }
